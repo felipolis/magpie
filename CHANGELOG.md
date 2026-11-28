@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.1](https://github.com/felipolis/magpie/compare/v0.3.0...v0.3.1) (2026-11-28)
+
+
+### Bug Fixes
+
+* publish each release under its version tag ([4830238](https://github.com/felipolis/magpie/commit/483023833118b3378ffbf976bd019a4d5e242c2f))
+
 ## [0.3.0](https://github.com/felipolis/magpie/compare/v0.2.0...v0.3.0) (2026-11-28)
 
 
