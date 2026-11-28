@@ -179,6 +179,8 @@ pub struct ClipDetail {
     pub files: Vec<FileEntry>,
     /// The text read from an image, once it was read and held any.
     pub image_text: Option<String>,
+    /// What the assistant says an image shows, once described.
+    pub image_description: Option<String>,
 }
 
 #[cfg(test)]

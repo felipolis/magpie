@@ -52,9 +52,60 @@ pub(crate) fn set_image_text(connection: &Connection, id: ClipId, text: &str) ->
         "UPDATE clips SET image_text = NULLIF(:text, ''), image_read = 1 WHERE id = :id",
         named_params! { ":id": id, ":text": text },
     )?;
+    refresh_image_search(connection, "c.id = :id", named_params! { ":id": id })
+}
+
+/// Image clips not described yet, most recent first.
+pub(crate) fn undescribed_images(connection: &Connection, limit: u32) -> Result<Vec<ClipId>> {
+    let mut statement = connection.prepare(
+        "SELECT id FROM clips WHERE kind = 'image' AND image_described = 0
+         ORDER BY copied_at DESC LIMIT ?1",
+    )?;
+    let ids = statement
+        .query_map([limit], |row| row.get(0))?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    Ok(ids)
+}
+
+/// Stores what an image shows and makes it searchable.
+pub(crate) fn set_image_description(
+    connection: &Connection,
+    id: ClipId,
+    description: &str,
+) -> Result<()> {
     connection.execute(
-        "UPDATE clip_search SET content = :text WHERE rowid = :id",
-        named_params! { ":id": id, ":text": text },
+        "UPDATE clips SET image_description = NULLIF(:description, ''), image_described = 1
+         WHERE id = :id",
+        named_params! { ":id": id, ":description": description },
+    )?;
+    refresh_image_search(connection, "c.id = :id", named_params! { ":id": id })
+}
+
+/// Forgets every image description, once the assistant is turned off.
+pub(crate) fn forget_image_descriptions(connection: &Connection) -> Result<()> {
+    connection.execute(
+        "UPDATE clips SET image_description = NULL, image_described = 0 WHERE kind = 'image'",
+        [],
+    )?;
+    refresh_image_search(connection, "c.kind = 'image'", &[])
+}
+
+/// Rebuilds the search entry of images from what is known of them: the text
+/// read from them and their description.
+fn refresh_image_search(
+    connection: &Connection,
+    condition: &str,
+    parameters: &[(&str, &dyn rusqlite::ToSql)],
+) -> Result<()> {
+    connection.execute(
+        &format!(
+            "UPDATE clip_search SET content = (
+                 SELECT trim(coalesce(c.image_text, '') || char(10) || coalesce(c.image_description, ''))
+                 FROM clips AS c WHERE c.id = clip_search.rowid
+             )
+             WHERE rowid IN (SELECT c.id FROM clips AS c WHERE c.kind = 'image' AND {condition})"
+        ),
+        parameters,
     )?;
     Ok(())
 }
@@ -62,24 +113,22 @@ pub(crate) fn set_image_text(connection: &Connection, id: ClipId, text: &str) ->
 /// Forgets every text read from images, once reading them is turned off.
 pub(crate) fn forget_image_text(connection: &Connection) -> Result<()> {
     connection.execute(
-        "UPDATE clip_search SET content = ''
-         WHERE rowid IN (SELECT id FROM clips WHERE kind = 'image' AND image_read = 1)",
-        [],
-    )?;
-    connection.execute(
         "UPDATE clips SET image_text = NULL, image_read = 0 WHERE kind = 'image'",
         [],
     )?;
-    Ok(())
+    refresh_image_search(connection, "c.kind = 'image'", &[])
 }
 
-/// The text read from an image, if it held any.
-pub(crate) fn image_text(connection: &Connection, id: ClipId) -> Result<Option<String>> {
-    Ok(
-        connection.query_row("SELECT image_text FROM clips WHERE id = ?1", [id], |row| {
-            row.get(0)
-        })?,
-    )
+/// The text read from an image and its description, when known.
+pub(crate) fn image_insight(
+    connection: &Connection,
+    id: ClipId,
+) -> Result<(Option<String>, Option<String>)> {
+    Ok(connection.query_row(
+        "SELECT image_text, image_description FROM clips WHERE id = ?1",
+        [id],
+        |row| Ok((row.get(0)?, row.get(1)?)),
+    )?)
 }
 
 /// Clips without a vector from this model, most recent first, with what the

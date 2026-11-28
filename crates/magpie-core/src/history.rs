@@ -198,6 +198,7 @@ impl History {
                 .filter(|html| html.len() <= PREVIEW_HTML_MAX_BYTES),
             files,
             image_text: self.image_text(id)?,
+            image_description: self.image_description(id)?,
         })
     }
 

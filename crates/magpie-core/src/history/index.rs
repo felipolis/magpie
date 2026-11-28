@@ -36,7 +36,46 @@ impl History {
     /// # Errors
     /// Fails when the database cannot be read or the clip does not exist.
     pub fn image_text(&self, id: ClipId) -> Result<Option<String>> {
-        index::image_text(self.connection(), id)
+        Ok(index::image_insight(self.connection(), id)?.0)
+    }
+
+    /// What the assistant says an image shows, once described.
+    ///
+    /// # Errors
+    /// Fails when the database cannot be read or the clip does not exist.
+    pub fn image_description(&self, id: ClipId) -> Result<Option<String>> {
+        Ok(index::image_insight(self.connection(), id)?.1)
+    }
+
+    /// Image clips not described yet, most recent first.
+    ///
+    /// # Errors
+    /// Fails when the database cannot be read.
+    pub fn undescribed_images(&self, limit: u32) -> Result<Vec<ClipId>> {
+        index::undescribed_images(self.connection(), limit)
+    }
+
+    /// Stores what an image shows (empty when it could not be described);
+    /// the image is then found by searching for it.
+    ///
+    /// # Errors
+    /// Fails when the database cannot be written.
+    pub fn set_image_description(&mut self, id: ClipId, description: &str) -> Result<()> {
+        let transaction = self.database.transaction()?;
+        index::set_image_description(&transaction, id, description)?;
+        transaction.commit()?;
+        Ok(())
+    }
+
+    /// Forgets every image description.
+    ///
+    /// # Errors
+    /// Fails when the database cannot be written.
+    pub fn forget_image_descriptions(&mut self) -> Result<()> {
+        let transaction = self.database.transaction()?;
+        index::forget_image_descriptions(&transaction)?;
+        transaction.commit()?;
+        Ok(())
     }
 
     /// Forgets the text read from every image.
@@ -204,6 +243,27 @@ mod tests {
 
         assert_eq!(found(&history, "boarding"), NO_IDS);
         assert_eq!(history.unread_images(LIMIT).unwrap(), [id]);
+    }
+
+    #[test]
+    fn descriptions_and_image_text_are_both_searchable() {
+        let mut history = history();
+        let id = image(&mut history);
+        assert_eq!(history.undescribed_images(LIMIT).unwrap(), [id]);
+
+        history.set_image_text(id, "Gate 12").unwrap();
+        history
+            .set_image_description(id, "A boarding pass for a flight to Lisbon.")
+            .unwrap();
+
+        assert_eq!(history.undescribed_images(LIMIT).unwrap(), NO_IDS);
+        assert_eq!(found(&history, "gate"), [id]);
+        assert_eq!(found(&history, "lisbon"), [id]);
+
+        history.forget_image_descriptions().unwrap();
+        assert_eq!(found(&history, "lisbon"), NO_IDS);
+        assert_eq!(found(&history, "gate"), [id]);
+        assert_eq!(history.image_description(id).unwrap(), None);
     }
 
     #[test]

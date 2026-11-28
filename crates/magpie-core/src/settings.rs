@@ -46,6 +46,8 @@ pub struct Settings {
     pub read_image_text: bool,
     /// Whether clips can be found by what they mean.
     pub search_by_meaning: bool,
+    /// Which assistant rewrites texts and describes images, if any.
+    pub assistant: AssistantChoice,
 }
 
 impl Default for Settings {
@@ -64,6 +66,7 @@ impl Default for Settings {
             // Both download models, so the user turns them on.
             read_image_text: false,
             search_by_meaning: false,
+            assistant: AssistantChoice::Off,
         }
     }
 }
@@ -128,6 +131,17 @@ pub enum SecretHandling {
     DontSave,
     /// Kept like any other copy.
     Keep,
+}
+
+/// Which assistant model runs, the larger one being better and heavier.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum AssistantChoice {
+    #[default]
+    Off,
+    /// The smaller model, for computers with less memory.
+    Light,
+    Standard,
 }
 
 /// The color scheme of the interface.
