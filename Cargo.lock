@@ -2314,7 +2314,7 @@ checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
 
 [[package]]
 name = "magpie-clipboard"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "clipboard-win",
  "image",
@@ -2335,7 +2335,7 @@ dependencies = [
 
 [[package]]
 name = "magpie-core"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "blake3",
  "image",
@@ -2350,7 +2350,7 @@ dependencies = [
 
 [[package]]
 name = "magpie-desktop"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "magpie-clipboard",
  "magpie-core",
@@ -2370,7 +2370,7 @@ dependencies = [
 
 [[package]]
 name = "magpie-paste"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "enigo",
  "libc",
