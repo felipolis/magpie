@@ -1,0 +1,23 @@
+# Dependencies
+node_modules/
+
+# Build output
+/target/
+dist/
+.astro/
+apps/desktop/src-tauri/gen/
+
+# Logs and caches
+*.log
+.eslintcache
+
+# Environment
+.env
+.env.*
+
+# Editors and operating systems
+.idea/
+.vscode/*
+!.vscode/extensions.json
+.DS_Store
+Thumbs.db

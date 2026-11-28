@@ -1,0 +1,33 @@
+{
+  "name": "@magpie/desktop",
+  "private": true,
+  "description": "The Magpie desktop app: a Tauri shell with a Svelte interface.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "tauri": "tauri",
+    "check": "svelte-check --tsconfig ./tsconfig.app.json --fail-on-warnings && tsc --project tsconfig.node.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@lucide/svelte": "^1.80.0",
+    "@tauri-apps/api": "^2.12.5"
+  },
+  "devDependencies": {
+    "@sveltejs/vite-plugin-svelte": "^7.3.2",
+    "@tauri-apps/cli": "^2.12.6",
+    "@testing-library/jest-dom": "^8.0.0",
+    "@testing-library/svelte": "^5.4.2",
+    "@testing-library/user-event": "^14.6.13",
+    "@tsconfig/svelte": "^5.0.9",
+    "@types/node": "catalog:",
+    "jsdom": "^31.0.1",
+    "svelte": "catalog:",
+    "svelte-check": "^4.7.8",
+    "typescript": "catalog:",
+    "vite": "^8.4.0",
+    "vitest": "^5.1.2"
+  }
+}

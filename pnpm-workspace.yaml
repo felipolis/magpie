@@ -1,0 +1,12 @@
+packages:
+  - apps/*
+
+# Versions shared by more than one package, referenced as `catalog:`.
+catalog:
+  '@types/node': ^26.6.11
+  eslint: ^10.15.0
+  prettier: ^3.10.1
+  svelte: ^5.59.2
+  # TypeScript 7 is out, but svelte-check, typescript-eslint and Astro do not
+  # support it yet.
+  typescript: ~6.0.3

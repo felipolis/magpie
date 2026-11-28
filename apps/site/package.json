@@ -1,0 +1,20 @@
+{
+  "name": "@magpie/site",
+  "private": true,
+  "description": "The presentation website of Magpie.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "check": "astro check"
+  },
+  "dependencies": {
+    "astro": "^7.4.13"
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9.12",
+    "typescript": "catalog:"
+  }
+}

@@ -1,0 +1,142 @@
+/*
+  Magpie design tokens.
+
+  A magpie is black and white with an iridescent blue-green sheen on its
+  wings. The interface follows it: neutral paper and ink, and a single
+  accent, the blue of that sheen, used for selection, focus and pins.
+
+  Components read only these variables; no color, size or duration is
+  written anywhere else.
+*/
+
+:root {
+  /* Typography */
+  --font-ui:
+    'Segoe UI Variable Text', 'Segoe UI', -apple-system, BlinkMacSystemFont, 'SF Pro Text',
+    system-ui, Ubuntu, Cantarell, 'Noto Sans', sans-serif;
+  --font-mono:
+    'Cascadia Code', 'SF Mono', ui-monospace, Menlo, Consolas, 'Liberation Mono', monospace;
+
+  --text-xs: 0.6875rem; /* 11px: keyboard hints, counters */
+  --text-sm: 0.75rem; /* 12px: secondary lines */
+  --text-md: 0.8125rem; /* 13px: body */
+  --text-lg: 0.9375rem; /* 15px: search, preview text */
+  --text-xl: 1.125rem; /* 18px: window titles */
+
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+
+  --leading-tight: 1.25;
+  --leading-normal: 1.5;
+
+  /* Spacing, on a 4px grid */
+  --space-0-5: 0.125rem;
+  --space-1: 0.25rem;
+  --space-1-5: 0.375rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.25rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --space-10: 2.5rem;
+
+  /* Shape */
+  --radius-sm: 0.375rem;
+  --radius-md: 0.5rem;
+  --radius-lg: 0.75rem;
+  --radius-full: 999px;
+  --border-width: 1px;
+  --focus-ring-width: 2px;
+  --opacity-disabled: 0.45;
+  --press-offset: 1px;
+
+  /* Sizes */
+  --size-control-sm: 1.625rem;
+  --size-control: 2rem;
+  --size-icon-sm: 0.875rem;
+  --size-icon: 1rem;
+  --size-icon-lg: 1.25rem;
+  --size-clip-visual: 2.25rem;
+  --size-source-icon: 1rem;
+  --size-switch-width: 2.125rem;
+  --size-switch-height: 1.25rem;
+  --size-list-width: 19rem;
+  --size-settings-label: 20rem;
+  --size-dialog-width: 26rem;
+  --size-preview-max-image: 100%;
+  --icon-stroke: 1.75;
+
+  /* Motion */
+  --duration-fast: 120ms;
+  --duration-normal: 180ms;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+
+  /* The iridescent sheen, for the brand mark only */
+  --gradient-sheen: linear-gradient(135deg, #1fa39a 0%, #3d6fd8 50%, #6a55c9 100%);
+
+  /* Light palette */
+  color-scheme: light;
+  --color-canvas: #f7f5f0;
+  --color-surface: #ffffff;
+  --color-surface-sunken: #f0ede6;
+  --color-hover: rgb(21 25 31 / 5%);
+  --color-pressed: rgb(21 25 31 / 9%);
+  --color-border: #e4dfd5;
+  --color-border-strong: #cfc8ba;
+  --color-text: #15191f;
+  --color-text-muted: #5b616c;
+  --color-text-subtle: #8a8f99;
+  --color-accent: #2f66d0;
+  --color-accent-hover: #2557b8;
+  --color-accent-soft: rgb(47 102 208 / 12%);
+  --color-accent-text: #ffffff;
+  --color-danger: #c2412d;
+  --color-danger-hover: #a8341f;
+  --color-danger-soft: rgb(194 65 45 / 10%);
+  --color-warning-soft: rgb(196 140 30 / 14%);
+  --color-focus-ring: rgb(47 102 208 / 50%);
+  --color-checker: #e9e5dc;
+  /* Formatted clips are previewed as a document on paper, in both themes. */
+  --color-document-background: #ffffff;
+  --color-document-text: #15191f;
+  --color-document-rule: rgb(21 25 31 / 15%);
+  --shadow-sm: 0 1px 2px rgb(21 25 31 / 8%);
+  --shadow-md: 0 8px 24px rgb(21 25 31 / 14%);
+  --color-backdrop: rgb(21 25 31 / 25%);
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --color-canvas: #16191f;
+  --color-surface: #1d2128;
+  --color-surface-sunken: #121419;
+  --color-hover: rgb(255 255 255 / 6%);
+  --color-pressed: rgb(255 255 255 / 10%);
+  --color-border: #2b3039;
+  --color-border-strong: #3c424d;
+  --color-text: #e9eaed;
+  --color-text-muted: #a3a8b2;
+  --color-text-subtle: #747a85;
+  --color-accent: #6e9bff;
+  --color-accent-hover: #8db1ff;
+  --color-accent-soft: rgb(110 155 255 / 16%);
+  --color-accent-text: #0e1116;
+  --color-danger: #f0715c;
+  --color-danger-hover: #f58d7c;
+  --color-danger-soft: rgb(240 113 92 / 14%);
+  --color-warning-soft: rgb(230 170 60 / 16%);
+  --color-focus-ring: rgb(110 155 255 / 55%);
+  --color-checker: #262a32;
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 30%);
+  --shadow-md: 0 8px 24px rgb(0 0 0 / 45%);
+  --color-backdrop: rgb(0 0 0 / 50%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --duration-fast: 0ms;
+    --duration-normal: 0ms;
+  }
+}

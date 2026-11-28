@@ -1,0 +1,166 @@
+import type { ClipDetail, ClipFilter, ClipId, ClipQuery, ClipSummary } from '$lib/ipc/types';
+
+/** The commands the browser needs; the real ones come from `$lib/ipc`. */
+export interface HistoryApi {
+  listClips(query: ClipQuery): Promise<ClipSummary[]>;
+  getClip(id: ClipId): Promise<ClipDetail>;
+  copyClip(id: ClipId, plainText: boolean): Promise<void>;
+  setClipPinned(id: ClipId, pinned: boolean): Promise<void>;
+  deleteClip(id: ClipId): Promise<void>;
+}
+
+/** How many clips each request loads; more arrive as the list scrolls. */
+export const PAGE_SIZE = 100;
+
+/**
+ * The state of the popup: the clips matching the search and filter, the
+ * selected clip and its preview. Responses that arrive after a newer request
+ * are ignored, so typing fast never shows stale results.
+ */
+export class HistoryBrowser {
+  clips = $state<ClipSummary[]>([]);
+  search = $state('');
+  filter = $state<ClipFilter>('all');
+  selectedId = $state<ClipId | null>(null);
+  detail = $state<ClipDetail | null>(null);
+  hasMore = $state(false);
+  error = $state<string | null>(null);
+
+  readonly selected = $derived(this.clips.find((clip) => clip.id === this.selectedId) ?? null);
+
+  readonly #api: HistoryApi;
+  #listRequest = 0;
+  #detailRequest = 0;
+
+  constructor(api: HistoryApi) {
+    this.#api = api;
+  }
+
+  /** Reloads the first page, keeping the selection when it is still listed. */
+  async reload(): Promise<void> {
+    const request = ++this.#listRequest;
+    const clips = await this.#attempt(() => this.#api.listClips(this.#query(0)));
+    if (!clips || request !== this.#listRequest) {
+      return;
+    }
+    this.clips = clips;
+    this.hasMore = clips.length === PAGE_SIZE;
+    const kept = clips.some((clip) => clip.id === this.selectedId);
+    await this.select(kept ? this.selectedId : (clips[0]?.id ?? null));
+  }
+
+  /** Appends the next page, when there is one. */
+  async loadMore(): Promise<void> {
+    if (!this.hasMore) {
+      return;
+    }
+    const request = ++this.#listRequest;
+    const page = await this.#attempt(() => this.#api.listClips(this.#query(this.clips.length)));
+    if (!page || request !== this.#listRequest) {
+      return;
+    }
+    this.clips = [...this.clips, ...page];
+    this.hasMore = page.length === PAGE_SIZE;
+  }
+
+  /** Starts over: empty search, every kind, first clip selected. */
+  async reset(): Promise<void> {
+    this.search = '';
+    this.filter = 'all';
+    this.selectedId = null;
+    await this.reload();
+  }
+
+  async setSearch(search: string): Promise<void> {
+    this.search = search;
+    await this.reload();
+  }
+
+  async setFilter(filter: ClipFilter): Promise<void> {
+    this.filter = filter;
+    await this.reload();
+  }
+
+  async select(id: ClipId | null): Promise<void> {
+    this.selectedId = id;
+    const request = ++this.#detailRequest;
+    if (id === null) {
+      this.detail = null;
+      return;
+    }
+    const detail = await this.#attempt(() => this.#api.getClip(id));
+    if (request === this.#detailRequest) {
+      this.detail = detail ?? null;
+    }
+  }
+
+  /** Moves the selection by `offset` clips, loading more near the end. */
+  async move(offset: number): Promise<void> {
+    if (this.clips.length === 0) {
+      return;
+    }
+    const current = this.clips.findIndex((clip) => clip.id === this.selectedId);
+    const target = Math.min(Math.max(current + offset, 0), this.clips.length - 1);
+    await this.select(this.clips[target]?.id ?? null);
+    if (target === this.clips.length - 1) {
+      await this.loadMore();
+    }
+  }
+
+  async selectFirst(): Promise<void> {
+    await this.select(this.clips[0]?.id ?? null);
+  }
+
+  async selectLast(): Promise<void> {
+    await this.select(this.clips.at(-1)?.id ?? null);
+  }
+
+  /** Copies the selected clip; the popup then hides itself. */
+  async copySelected(plainText: boolean): Promise<void> {
+    const id = this.selectedId;
+    if (id !== null) {
+      await this.#attempt(() => this.#api.copyClip(id, plainText));
+    }
+  }
+
+  async togglePinSelected(): Promise<void> {
+    const clip = this.selected;
+    if (clip) {
+      await this.#attempt(() => this.#api.setClipPinned(clip.id, !clip.pinned));
+    }
+  }
+
+  /** Deletes the selected clip and selects its neighbor. */
+  async deleteSelected(): Promise<void> {
+    const index = this.clips.findIndex((clip) => clip.id === this.selectedId);
+    const clip = this.clips[index];
+    if (!clip) {
+      return;
+    }
+    const neighbor = this.clips[index + 1] ?? this.clips[index - 1] ?? null;
+    const deleted = await this.#attempt(async () => {
+      await this.#api.deleteClip(clip.id);
+      return true;
+    });
+    if (deleted) {
+      this.clips = this.clips.filter((candidate) => candidate.id !== clip.id);
+      await this.select(neighbor?.id ?? null);
+    }
+  }
+
+  #query(offset: number): ClipQuery {
+    return { search: this.search, filter: this.filter, offset, limit: PAGE_SIZE };
+  }
+
+  /** Runs a command, turning a rejection into a visible error message. */
+  async #attempt<T>(command: () => Promise<T>): Promise<T | undefined> {
+    try {
+      const result = await command();
+      this.error = null;
+      return result;
+    } catch (error) {
+      this.error = error instanceof Error ? error.message : String(error);
+      return undefined;
+    }
+  }
+}

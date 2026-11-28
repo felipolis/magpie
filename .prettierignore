@@ -1,0 +1,8 @@
+# Generated or owned by other tools
+pnpm-lock.yaml
+target/
+dist/
+.astro/
+apps/desktop/src-tauri/gen/
+apps/desktop/src-tauri/icons/
+*.md

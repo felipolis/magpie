@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Magpie's windows listen to app events, read the app version and call Magpie's own commands; nothing else.",
+  "windows": ["popup", "settings"],
+  "permissions": ["core:event:default", "core:app:allow-version"]
+}
