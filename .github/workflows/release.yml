@@ -1,48 +1,84 @@
 name: Release
 
-# Pushing a tag such as v0.1.0 builds the installers for every platform and
-# attaches them to a draft GitHub release, to be reviewed and published.
+# On every push to `main`, release-please keeps a release pull request up to
+# date with the next version and changelog, worked out from the Conventional
+# Commits since the last release. Merging that pull request creates a draft
+# release; this workflow then builds the installers for every platform,
+# attaches them and publishes the release.
+#
+# It is all one workflow because releases and tags created with the default
+# GITHUB_TOKEN do not trigger other workflows.
 on:
   push:
-    tags: ['v*']
+    branches: [main]
+
+# Never cancel a release halfway through.
+concurrency:
+  group: release
+  cancel-in-progress: false
 
 permissions:
-  contents: write
+  contents: read
 
 env:
   CARGO_TERM_COLOR: always
 
 jobs:
+  release-please:
+    name: Prepare release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+    outputs:
+      created: ${{ steps.release.outputs.release_created }}
+      id: ${{ steps.release.outputs.id }}
+      tag: ${{ steps.release.outputs.tag_name }}
+    steps:
+      - id: release
+        uses: googleapis/release-please-action@v5
+
   installers:
     name: Installers for ${{ matrix.name }}
+    needs: release-please
+    if: needs.release-please.outputs.created == 'true'
+    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: write
     strategy:
       fail-fast: false
       matrix:
         include:
           - name: Windows
             os: windows-latest
-            target: ''
+            args: ''
           - name: macOS (Apple silicon)
             os: macos-latest
-            target: aarch64-apple-darwin
+            args: --target aarch64-apple-darwin
           - name: macOS (Intel)
             os: macos-latest
-            target: x86_64-apple-darwin
+            args: --target x86_64-apple-darwin
           - name: Linux
             os: ubuntu-22.04
-            target: ''
-    runs-on: ${{ matrix.os }}
+            args: ''
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.release-please.outputs.tag }}
       - name: Install the system libraries Tauri needs on Linux
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf xdg-utils
-      - name: Add the Rust target
-        if: matrix.target != ''
-        run: rustup target add ${{ matrix.target }}
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev \
+            librsvg2-dev libxdo-dev libssl-dev patchelf
+      - name: Add the macOS targets
+        if: runner.os == 'macOS'
+        run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
       - uses: Swatinem/rust-cache@v2
+        with:
+          # Both macOS builds run on the same runner image; keep their caches apart.
+          key: ${{ matrix.name }}
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
         with:
@@ -53,9 +89,23 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
+          # The app lives in a pnpm workspace; build it with its own Tauri CLI.
           projectPath: apps/desktop
-          tagName: ${{ github.ref_name }}
-          releaseName: Magpie ${{ github.ref_name }}
-          releaseBody: Download the installer for your system below.
-          releaseDraft: true
-          args: ${{ matrix.target != '' && format('--target {0}', matrix.target) || '' }}
+          tauriScript: pnpm tauri
+          releaseId: ${{ needs.release-please.outputs.id }}
+          args: ${{ matrix.args }}
+
+  publish:
+    name: Publish release
+    needs: [release-please, installers]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Publish the draft release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_ID: ${{ needs.release-please.outputs.id }}
+        run: >
+          gh api --method PATCH "repos/${{ github.repository }}/releases/$RELEASE_ID"
+          -F draft=false -f make_latest=true
