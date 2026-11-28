@@ -59,7 +59,12 @@ const guide = downloadGuide(installers, {
 const update = await fetch(releaseUrl, {
   method: 'PATCH',
   headers,
-  body: JSON.stringify({ body: withDownloadGuide(release.body ?? '', guide) }),
+  // GitHub detaches a draft from its tag when it is edited without one, and
+  // then publishes it under an "untagged-…" tag: the tag goes along.
+  body: JSON.stringify({
+    tag_name: release.tag_name,
+    body: withDownloadGuide(release.body ?? '', guide),
+  }),
 });
 if (!update.ok) {
   throw new Error(`GitHub answered ${String(update.status)} when writing the guide.`);
