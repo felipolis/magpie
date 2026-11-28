@@ -1,0 +1,28 @@
+[package]
+name = "magpie-models"
+description = "Downloads, verifies and keeps the local AI models and runtime Magpie uses."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish = false
+
+[dependencies]
+hex = "0.4.3"
+# Its crypto provider is chosen here (ring, as the rest of the app uses).
+reqwest = { version = "0.13.5", default-features = false, features = [
+  "blocking",
+  "rustls-no-provider",
+  "system-proxy",
+] }
+rustls = { version = "0.23.46", default-features = false, features = ["ring", "std"] }
+sha2 = "0.10.9"
+thiserror.workspace = true
+tracing.workspace = true
+zip = { version = "9.9.0", default-features = false, features = ["deflate-flate2-zlib-rs"] }
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true

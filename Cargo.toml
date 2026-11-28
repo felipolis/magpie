@@ -2,9 +2,11 @@
 resolver = "3"
 members = [
   "apps/desktop/src-tauri",
+  "crates/magpie-ai",
   "crates/magpie-clipboard",
   "crates/magpie-core",
   "crates/magpie-detect",
+  "crates/magpie-models",
   "crates/magpie-paste",
 ]
 
@@ -12,12 +14,14 @@ members = [
 version = "0.3.1"
 edition = "2024"
 license = "MIT"
-rust-version = "1.90"
+rust-version = "1.92"
 
 [workspace.dependencies]
+magpie-ai = { path = "crates/magpie-ai" }
 magpie-clipboard = { path = "crates/magpie-clipboard" }
 magpie-core = { path = "crates/magpie-core" }
 magpie-detect = { path = "crates/magpie-detect" }
+magpie-models = { path = "crates/magpie-models" }
 magpie-paste = { path = "crates/magpie-paste" }
 
 base64 = "0.23.1"

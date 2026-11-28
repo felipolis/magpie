@@ -1,0 +1,29 @@
+[package]
+name = "magpie-ai"
+description = "Runs Magpie's local models: reading text in images and embedding clips for search by meaning."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish = false
+
+[dependencies]
+image.workspace = true
+# ONNX Runtime is loaded from the downloaded library, never linked or
+# fetched at build time. Pinned: release candidates change their API.
+ort = { version = "=2.0.0-rc.15", default-features = false, features = [
+  "std",
+  "tracing",
+  "load-dynamic",
+  "api-31",
+] }
+thiserror.workspace = true
+# The pure-Rust regex engine, without C dependencies.
+tokenizers = { version = "0.23.2", default-features = false, features = ["fancy-regex"] }
+tracing.workspace = true
+
+[dev-dependencies]
+magpie-models.workspace = true
+
+[lints]
+workspace = true
