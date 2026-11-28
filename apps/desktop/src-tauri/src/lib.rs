@@ -1,6 +1,7 @@
 //! The Magpie desktop app: the tray icon, the popup, the settings window,
 //! and the commands their interfaces call.
 
+mod ai;
 mod assets;
 mod capture;
 mod commands;
@@ -21,6 +22,7 @@ use tauri::{App, Manager};
 use tauri_plugin_window_state::StateFlags;
 use tracing_subscriber::EnvFilter;
 
+use crate::ai::AiState;
 use crate::state::{ClipboardState, HistoryState, PasteState};
 use crate::updates::UpdateState;
 
@@ -56,6 +58,9 @@ pub fn run() -> tauri::Result<()> {
         .plugin(window_state_plugin())
         .register_asynchronous_uri_scheme_protocol(assets::SCHEME, assets::handle)
         .invoke_handler(tauri::generate_handler![
+            commands::ai::get_ai_status,
+            commands::ai::set_ai_feature,
+            commands::ai::search_by_meaning,
             commands::history::list_clips,
             commands::history::get_clip,
             commands::history::copy_clip,
@@ -89,7 +94,8 @@ fn setup(app: &mut App) -> Result<(), error::SetupError> {
     #[cfg(target_os = "macos")]
     app.set_activation_policy(tauri::ActivationPolicy::Accessory);
 
-    let history = History::open(&app.path().app_data_dir()?.join(DATABASE_FILE))?;
+    let data_folder = app.path().app_data_dir()?;
+    let history = History::open(&data_folder.join(DATABASE_FILE))?;
     let shortcut = history.settings().shortcut.clone();
     let show_widget = history.settings().show_widget;
     let theme = history.settings().theme;
@@ -97,6 +103,7 @@ fn setup(app: &mut App) -> Result<(), error::SetupError> {
     theme::apply(app.handle(), theme);
     app.manage(PasteState::default());
     app.manage(UpdateState::default());
+    app.manage(AiState::new(&data_folder));
     app.manage(ClipboardState::new(capture::start(app.handle().clone())?));
 
     // Another application may own the shortcut; Magpie still runs, and the
@@ -108,6 +115,7 @@ fn setup(app: &mut App) -> Result<(), error::SetupError> {
     widget::sync(app.handle(), show_widget)?;
     retention::schedule(app.handle().clone());
     updates::schedule(app.handle().clone());
+    ai::start(app.handle());
     Ok(())
 }
 

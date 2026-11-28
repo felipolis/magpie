@@ -13,11 +13,13 @@
   import SearchField from '$features/history/SearchField.svelte';
   import PreviewPane from '$features/preview/PreviewPane.svelte';
   import UpdateBanner from '$features/updates/UpdateBanner.svelte';
+  import { AiFeatures } from '$features/ai/ai-features.svelte';
   import { UpdateStatus } from '$features/updates/update-status.svelte';
   import {
     copyClip,
     copyText,
     deleteClip,
+    getAiStatus,
     getClip,
     getSettings,
     getUpdate,
@@ -28,10 +30,13 @@
     openSettings,
     pasteClip,
     pasteText,
+    searchByMeaning,
+    setAiFeature,
     setClipPinned,
     updateSettings,
   } from '$lib/ipc/commands';
   import {
+    onAiStatusChanged,
     onHistoryChanged,
     onPopupShown,
     onSettingsChanged,
@@ -52,9 +57,11 @@
     pasteClip,
     copyText,
     pasteText,
+    searchByMeaning,
     setClipPinned,
     deleteClip,
   });
+  const features = new AiFeatures({ getAiStatus, setAiFeature, onAiStatusChanged });
 
   const updates = new UpdateStatus({ getUpdate, checkForUpdate, installUpdate, onUpdateAvailable });
 
@@ -83,6 +90,10 @@
 
   /** The compose panel and a shown secret belong to one clip. */
   const composing = $derived(compose?.clipId === browser.selectedId ? compose : null);
+
+  $effect(() => {
+    browser.meaningReady = features.ready('meaning');
+  });
 
   // Choosing another clip closes the panel and hides the secret again.
   $effect(() => {
@@ -214,6 +225,7 @@
       }),
       onSettingsChanged(useSettings),
       updates.watch(),
+      features.watch(),
     ];
     void getSettings().then((view) => {
       canPaste = view.pasteUnavailable === null;
@@ -292,6 +304,7 @@
         <ClipList
           id={LIST_ID}
           clips={browser.clips}
+          relatedFrom={browser.relatedFrom}
           selectedId={browser.selectedId}
           {now}
           {primaryAction}

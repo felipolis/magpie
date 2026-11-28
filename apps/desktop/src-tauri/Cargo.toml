@@ -15,8 +15,10 @@ crate-type = ["rlib"]
 tauri-build = { version = "2.7.6", features = [] }
 
 [dependencies]
+magpie-ai.workspace = true
 magpie-clipboard.workspace = true
 magpie-core.workspace = true
+magpie-models.workspace = true
 magpie-paste.workspace = true
 percent-encoding = "2"
 serde.workspace = true

@@ -30,6 +30,12 @@ pub(crate) enum CommandError {
 
     #[error("there is no newer version to install")]
     NoUpdate,
+
+    #[error(transparent)]
+    Ai(#[from] magpie_ai::Error),
+
+    #[error("search by meaning is not ready yet")]
+    MeaningNotReady,
 }
 
 impl Serialize for CommandError {

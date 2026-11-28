@@ -3,7 +3,7 @@
  */
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 
-import type { AvailableUpdate, Settings } from './types';
+import type { AiStatus, AvailableUpdate, Settings } from './types';
 
 export function onHistoryChanged(handler: () => void): Promise<UnlistenFn> {
   return listen('history-changed', () => {
@@ -20,6 +20,13 @@ export function onSettingsChanged(handler: (settings: Settings) => void): Promis
 export function onPopupShown(handler: () => void): Promise<UnlistenFn> {
   return listen('popup-shown', () => {
     handler();
+  });
+}
+
+/** A local AI feature changed phase or download progress. */
+export function onAiStatusChanged(handler: (status: AiStatus) => void): Promise<UnlistenFn> {
+  return listen<AiStatus>('ai-status-changed', (event) => {
+    handler(event.payload);
   });
 }
 

@@ -5,8 +5,11 @@
 import { invoke } from '@tauri-apps/api/core';
 
 import type {
+  AiFeature,
+  AiStatus,
   AvailableUpdate,
   ClipDetail,
+  ClipFilter,
   ClipId,
   ClipQuery,
   ClipSummary,
@@ -96,6 +99,20 @@ export function openSettings(): Promise<void> {
 /** Opens the popup from the widget, or closes it when it is already open. */
 export function togglePopup(): Promise<void> {
   return invoke('toggle_popup');
+}
+
+export function getAiStatus(): Promise<AiStatus> {
+  return invoke('get_ai_status');
+}
+
+/** Turns a local AI feature on (downloading it) or off (deleting it). */
+export function setAiFeature(feature: AiFeature, enabled: boolean): Promise<AiStatus> {
+  return invoke('set_ai_feature', { feature, enabled });
+}
+
+/** Clips related by meaning to a search, best first. */
+export function searchByMeaning(search: string, filter: ClipFilter): Promise<ClipSummary[]> {
+  return invoke('search_by_meaning', { search, filter });
 }
 
 /** The newer version found so far, if any. */

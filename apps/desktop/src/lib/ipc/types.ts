@@ -94,6 +94,8 @@ export interface ClipDetail extends ClipSummary {
   textTruncated: boolean;
   html: string | null;
   files: FileEntry[];
+  /** The text read from an image, once read, if it held any. */
+  imageText: string | null;
 }
 
 /** `magpie_core::PickAction` */
@@ -125,7 +127,30 @@ export interface Settings {
   secrets: SecretHandling;
   /** Whether Magpie looks for newer versions on its own. */
   checkForUpdates: boolean;
+  /** Whether copied images are read, so searching finds their text. */
+  readImageText: boolean;
+  /** Whether clips can be found by what they mean. */
+  searchByMeaning: boolean;
 }
+
+/** A local AI feature, as the Rust side names it. */
+export type AiFeature = 'imageText' | 'meaning';
+
+/** Where a local AI feature stands. */
+export type AiPhase =
+  | { phase: 'off' }
+  | { phase: 'downloading'; done: number; total: number }
+  | { phase: 'loading' }
+  | { phase: 'ready' }
+  | { phase: 'failed'; error: string }
+  | { phase: 'unavailable' };
+
+export type AiFeatureStatus = AiPhase & {
+  /** What turning it on downloads, in bytes. */
+  downloadSize: number;
+};
+
+export type AiStatus = Record<AiFeature, AiFeatureStatus>;
 
 /** A newer version of Magpie, ready to install. */
 export interface AvailableUpdate {

@@ -34,6 +34,7 @@ function clip(
     textTruncated: false,
     html: null,
     files: [],
+    imageText: null,
   };
 }
 
@@ -69,6 +70,13 @@ describe('clipActions', () => {
     expect(commands.openUrl).toHaveBeenCalledWith(
       'https://rastreamento.correios.com.br/app/index.php?objetos=AA123456789BR',
     );
+  });
+
+  it('offers the text read from an image', () => {
+    const image = { ...clip('', null, 'image'), text: null, imageText: 'Boarding pass' };
+    const [action] = clipActions(image);
+    expect(action?.kind === 'convert' ? action.convert('') : null).toBe('Boarding pass');
+    expect(ids({ ...image, imageText: null })).toEqual([]);
   });
 
   it('offers WhatsApp only for numbers with a country code', () => {

@@ -4,6 +4,7 @@
 use magpie_core::Settings;
 use tauri::{AppHandle, Emitter};
 
+use crate::ai::AiStatus;
 use crate::tray;
 use crate::updates::AvailableUpdate;
 
@@ -15,6 +16,8 @@ const SETTINGS_CHANGED: &str = "settings-changed";
 const CLIP_RECORDED: &str = "clip-recorded";
 /// A newer version was found; the payload describes it.
 const UPDATE_AVAILABLE: &str = "update-available";
+/// A local AI feature changed phase or download progress.
+const AI_STATUS_CHANGED: &str = "ai-status-changed";
 /// The popup was just shown; its interface resets for a fresh search.
 pub(crate) const POPUP_SHOWN: &str = "popup-shown";
 
@@ -40,6 +43,13 @@ pub(crate) fn update_available(app: &AppHandle, update: &AvailableUpdate) {
         tracing::warn!(%error, "could not announce a newer version");
     }
     tray::refresh(app);
+}
+
+/// Tells every window how the local AI features stand.
+pub(crate) fn ai_status_changed(app: &AppHandle, status: &AiStatus) {
+    if let Err(error) = app.emit(AI_STATUS_CHANGED, status) {
+        tracing::warn!(%error, "could not announce the status of the AI features");
+    }
 }
 
 /// Tells the widget that a copy was just recorded, so the magpie can react.

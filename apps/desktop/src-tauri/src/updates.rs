@@ -17,7 +17,7 @@ use crate::state::HistoryState;
 /// The first look waits, so it never slows down starting at login.
 const FIRST_CHECK_DELAY: Duration = Duration::from_secs(30);
 /// Releases are rare; a few looks a day are plenty.
-const CHECK_INTERVAL: Duration = Duration::from_secs(6 * 60 * 60);
+const CHECK_INTERVAL: Duration = Duration::from_hours(6);
 const THREAD_NAME: &str = "magpie-updates";
 
 /// A newer version, as the interface shows it.

@@ -12,6 +12,7 @@ import MapIcon from '@lucide/svelte/icons/map';
 import MessageCircle from '@lucide/svelte/icons/message-circle';
 import Package from '@lucide/svelte/icons/package';
 import Phone from '@lucide/svelte/icons/phone';
+import ScanText from '@lucide/svelte/icons/scan-text';
 import Scissors from '@lucide/svelte/icons/scissors';
 import Shrink from '@lucide/svelte/icons/shrink';
 import Expand from '@lucide/svelte/icons/expand';
@@ -82,6 +83,10 @@ export function clipActions(clip: ClipDetail): ClipAction[] {
         ? [convert('strip-tracking', 'Without tracking', Scissors, stripTracking)]
         : []),
     ];
+  }
+  if (clip.kind === 'image') {
+    const imageText = clip.imageText;
+    return imageText ? [convert('image-text', 'Text in image', ScanText, () => imageText)] : [];
   }
   if (clip.kind === 'files') {
     const first = clip.files.find((file) => file.exists);
