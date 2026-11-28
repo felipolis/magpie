@@ -4,7 +4,8 @@ use rusqlite::ToSql;
 use rusqlite::types::{FromSql, FromSqlResult, ToSqlOutput, ValueRef};
 use serde::Serialize;
 
-const MILLIS_PER_DAY: i64 = 24 * 60 * 60 * 1000;
+const MILLIS_PER_MINUTE: i64 = 60 * 1000;
+const MILLIS_PER_DAY: i64 = 24 * 60 * MILLIS_PER_MINUTE;
 
 /// A point in time, in milliseconds since the Unix epoch.
 ///
@@ -32,6 +33,15 @@ impl Timestamp {
             .duration_since(UNIX_EPOCH)
             .unwrap_or(Duration::ZERO);
         Self(i64::try_from(since_epoch.as_millis()).unwrap_or(i64::MAX))
+    }
+
+    /// This instant moved back by a whole number of minutes.
+    #[must_use]
+    pub fn minutes_before(self, minutes: u32) -> Self {
+        Self(
+            self.0
+                .saturating_sub(i64::from(minutes) * MILLIS_PER_MINUTE),
+        )
     }
 
     /// This instant moved back by a whole number of days.

@@ -14,6 +14,8 @@ const DEFAULT_RETENTION_DAYS: u32 = 30;
 pub const HISTORY_LIMIT_RANGE: RangeInclusive<u32> = 10..=10_000;
 /// How many days unpinned clips may be kept, when an age limit is set.
 pub const RETENTION_DAYS_RANGE: RangeInclusive<u32> = 1..=3_650;
+/// How long secrets stay in the history when they are forgotten soon.
+pub const SECRET_LIFETIME_MINUTES: u32 = 5;
 
 /// Everything the user can configure. Stored as one JSON document, so a
 /// setting added later falls back to its default in older databases.
@@ -32,6 +34,8 @@ pub struct Settings {
     pub pick_action: PickAction,
     /// Whether the magpie sits on the screen, ready to be clicked.
     pub show_widget: bool,
+    /// What happens to passwords, keys, card numbers and other secrets.
+    pub secrets: SecretHandling,
 }
 
 impl Default for Settings {
@@ -45,6 +49,7 @@ impl Default for Settings {
             ignored_apps: Vec::new(),
             pick_action: PickAction::Paste,
             show_widget: true,
+            secrets: SecretHandling::ForgetSoon,
         }
     }
 }
@@ -95,6 +100,20 @@ impl Settings {
 
 fn invalid(reason: impl Into<String>) -> Error {
     Error::InvalidSettings(reason.into())
+}
+
+/// What happens to copies Magpie recognises as secrets. They are always
+/// hidden in lists until the user reveals one.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum SecretHandling {
+    /// Kept for [`SECRET_LIFETIME_MINUTES`], long enough to paste them again.
+    #[default]
+    ForgetSoon,
+    /// Never written to the history.
+    DontSave,
+    /// Kept like any other copy.
+    Keep,
 }
 
 /// The color scheme of the interface.

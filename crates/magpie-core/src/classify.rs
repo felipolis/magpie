@@ -2,6 +2,7 @@
 
 use std::path::Path;
 
+use magpie_detect::{ContentType, Sensitive, content_type, sensitive};
 use url::Url;
 
 use crate::capture::{ClipboardContent, PngImage};
@@ -20,6 +21,10 @@ const NAME_SEPARATOR: &str = ", ";
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct ClipDraft {
     pub kind: ClipKind,
+    /// What a text clip is beyond being text, when a rule recognises it.
+    pub content_type: Option<ContentType>,
+    /// The kind of secret the clip holds, if any.
+    pub sensitive: Option<Sensitive>,
     pub summary: String,
     pub search_text: String,
     /// Identifies the content, so copying it again does not duplicate it.
@@ -74,6 +79,8 @@ fn files_draft(paths: &[std::path::PathBuf]) -> ClipDraft {
 
     ClipDraft {
         kind: ClipKind::Files,
+        content_type: None,
+        sensitive: None,
         summary: excerpt(&names.join(NAME_SEPARATOR)),
         search_text: files.join(PATH_SEPARATOR),
         fingerprint: *hasher.finalize().as_bytes(),
@@ -91,11 +98,17 @@ fn text_draft(text: String, html: Option<String>, rtf: Option<Vec<u8>>) -> ClipD
     } else {
         ClipKind::Text
     };
+    // A link is already its own kind; anything more would repeat it.
+    let content_type = (kind == ClipKind::Text)
+        .then(|| content_type(&text))
+        .flatten();
     let mut hasher = fingerprint_hasher(ClipKind::Text);
     hasher.update(text.as_bytes());
 
     ClipDraft {
         kind,
+        content_type,
+        sensitive: sensitive(&text),
         summary: excerpt(&text),
         search_text: truncate_chars(&text, SEARCH_TEXT_MAX_CHARS).to_owned(),
         fingerprint: *hasher.finalize().as_bytes(),
@@ -113,6 +126,8 @@ fn image_draft(image: PngImage) -> ClipDraft {
 
     ClipDraft {
         kind: ClipKind::Image,
+        content_type: None,
+        sensitive: None,
         summary: String::new(),
         search_text: String::new(),
         fingerprint: *hasher.finalize().as_bytes(),

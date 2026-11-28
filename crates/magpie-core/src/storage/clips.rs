@@ -1,3 +1,6 @@
+use std::str::FromStr;
+
+use magpie_detect::{ContentType, Sensitive};
 use rusqlite::types::{Type, Value};
 use rusqlite::{Connection, OptionalExtension, Row, named_params, params_from_iter};
 
@@ -14,7 +17,8 @@ const TRIGRAM_LENGTH: usize = 3;
 const SUMMARY_SELECT: &str = "
     SELECT c.id, c.kind, c.summary, c.has_formatting, c.image_width, c.image_height,
            c.file_count, c.source_id, s.name, s.identity, s.icon_png IS NOT NULL,
-           c.pinned, c.created_at, c.copied_at, c.copy_count, c.size_bytes
+           c.pinned, c.created_at, c.copied_at, c.copy_count, c.size_bytes,
+           c.content_type, c.sensitive
     FROM clips AS c
     LEFT JOIN sources AS s ON s.id = c.source_id";
 
@@ -53,12 +57,15 @@ pub(crate) fn insert(
     let id: ClipId = connection.query_row(
         "INSERT INTO clips (kind, fingerprint, summary, has_formatting, image_width,
                             image_height, file_count, size_bytes, source_id,
-                            created_at, copied_at)
+                            created_at, copied_at, content_type, sensitive, detected)
          VALUES (:kind, :fingerprint, :summary, :has_formatting, :image_width,
-                 :image_height, :file_count, :size_bytes, :source_id, :now, :now)
+                 :image_height, :file_count, :size_bytes, :source_id, :now, :now,
+                 :content_type, :sensitive, 1)
          RETURNING id",
         named_params! {
             ":kind": draft.kind,
+            ":content_type": draft.content_type.map(ContentType::as_str),
+            ":sensitive": draft.sensitive.map(Sensitive::as_str),
             ":fingerprint": draft.fingerprint.as_slice(),
             ":summary": draft.summary,
             ":has_formatting": has_formatting(draft),
@@ -178,6 +185,57 @@ pub(crate) fn enforce_retention(
                               LIMIT :limit))",
         named_params! { ":limit": limit, ":cutoff": cutoff },
     )?)
+}
+
+/// Removes unpinned secrets last copied before `cutoff`.
+pub(crate) fn forget_secrets(connection: &Connection, cutoff: Timestamp) -> Result<usize> {
+    Ok(connection.execute(
+        "DELETE FROM clips WHERE sensitive IS NOT NULL AND pinned = 0 AND copied_at < :cutoff",
+        named_params! { ":cutoff": cutoff },
+    )?)
+}
+
+/// Text clips recorded before detection existed, with their text.
+pub(crate) fn undetected(connection: &Connection) -> Result<Vec<(ClipId, ClipKind, String)>> {
+    let mut statement = connection.prepare(
+        "SELECT c.id, c.kind, p.text FROM clips AS c
+         JOIN clip_payloads AS p ON p.clip_id = c.id
+         WHERE c.detected = 0 AND p.text IS NOT NULL",
+    )?;
+    let rows = statement
+        .query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    Ok(rows)
+}
+
+/// Stores what detection found for a clip, and that it was examined.
+pub(crate) fn set_detection(
+    connection: &Connection,
+    id: ClipId,
+    content_type: Option<ContentType>,
+    sensitive: Option<Sensitive>,
+) -> Result<()> {
+    connection.execute(
+        "UPDATE clips SET content_type = :content_type, sensitive = :sensitive, detected = 1
+         WHERE id = :id",
+        named_params! {
+            ":id": id,
+            ":content_type": content_type.map(ContentType::as_str),
+            ":sensitive": sensitive.map(Sensitive::as_str),
+        },
+    )?;
+    Ok(())
+}
+
+/// Marks every clip without text as examined: there is nothing to detect.
+pub(crate) fn mark_textless_detected(connection: &Connection) -> Result<()> {
+    connection.execute(
+        "UPDATE clips SET detected = 1
+         WHERE detected = 0
+           AND id IN (SELECT clip_id FROM clip_payloads WHERE text IS NULL)",
+        [],
+    )?;
+    Ok(())
 }
 
 pub(crate) fn summary(connection: &Connection, id: ClipId) -> Result<ClipSummary> {
@@ -348,6 +406,8 @@ fn summary_from_row(row: &Row<'_>) -> rusqlite::Result<ClipSummary> {
     Ok(ClipSummary {
         id: row.get(0)?,
         kind: row.get(1)?,
+        content_type: parsed(row, 16)?,
+        sensitive: parsed(row, 17)?,
         summary: row.get(2)?,
         has_formatting: row.get(3)?,
         image,
@@ -359,6 +419,21 @@ fn summary_from_row(row: &Row<'_>) -> rusqlite::Result<ClipSummary> {
         copy_count: row.get(14)?,
         size_bytes: unsigned(row, 15)?,
     })
+}
+
+/// Reads an optional text column that names a value, such as a content type.
+fn parsed<T>(row: &Row<'_>, index: usize) -> rusqlite::Result<Option<T>>
+where
+    T: FromStr,
+    T::Err: std::error::Error + Send + Sync + 'static,
+{
+    row.get::<_, Option<String>>(index)?
+        .map(|name| {
+            name.parse().map_err(|error| {
+                rusqlite::Error::FromSqlConversionFailure(index, Type::Text, Box::new(error))
+            })
+        })
+        .transpose()
 }
 
 /// Reads a column SQLite stores as a signed integer into a `u64`.

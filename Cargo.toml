@@ -4,6 +4,7 @@ members = [
   "apps/desktop/src-tauri",
   "crates/magpie-clipboard",
   "crates/magpie-core",
+  "crates/magpie-detect",
   "crates/magpie-paste",
 ]
 
@@ -16,10 +17,13 @@ rust-version = "1.90"
 [workspace.dependencies]
 magpie-clipboard = { path = "crates/magpie-clipboard" }
 magpie-core = { path = "crates/magpie-core" }
+magpie-detect = { path = "crates/magpie-detect" }
 magpie-paste = { path = "crates/magpie-paste" }
 
+base64 = "0.23.1"
 blake3 = "1.8.8"
 image = { version = "0.25.10", default-features = false, features = ["bmp", "png", "tiff"] }
+regex = "1.13.2"
 rusqlite = { version = "0.43.0", features = ["bundled"] }
 rusqlite_migration = "2.9.0"
 serde = { version = "1.0.229", features = ["derive"] }
