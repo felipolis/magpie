@@ -1,6 +1,6 @@
 <script lang="ts">
-  import emptyHistory from '$assets/illustrations/empty-history.png';
-  import noResults from '$assets/illustrations/no-results.png';
+  import emptyHistory from '$brand/illustrations/empty-history.png';
+  import noResults from '$brand/illustrations/no-results.png';
 
   /** `history` when nothing was copied yet; `search` when nothing matches. */
   let { reason }: { reason: 'history' | 'search' } = $props();
@@ -52,7 +52,8 @@
     height: var(--size-illustration);
     margin-bottom: var(--space-2);
     padding: var(--space-3);
-    border-radius: var(--radius-full);
+    /* The gradient fades out in a circle by itself; clipping the image to one
+       would cut off a bird that reaches into a corner. */
     background: radial-gradient(closest-side, var(--color-illustration-halo), transparent);
     object-fit: contain;
   }
@@ -67,7 +68,7 @@
   }
 
   .message {
-    max-width: var(--size-list-width);
+    max-width: var(--size-empty-message);
     color: var(--color-text-muted);
   }
 </style>

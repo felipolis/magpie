@@ -1,4 +1,5 @@
-//! The tray icon and its menu: the latest clips, pause, settings and quit.
+//! The tray icon and its menu: the latest clips, pause, the widget, settings
+//! and quit.
 
 use magpie_core::{ClipKind, ClipQuery, ClipSummary};
 use tauri::menu::{CheckMenuItem, IsMenuItem, Menu, MenuEvent, MenuItem, PredefinedMenuItem};
@@ -17,12 +18,17 @@ const RECENT_CLIPS: u32 = 5;
 const LABEL_MAX_CHARS: usize = 40;
 const ELLIPSIS: char = '…';
 
-const OPEN: &str = "open";
-const PAUSE: &str = "pause";
-const SETTINGS: &str = "settings";
-const QUIT: &str = "quit";
+/// Every id in this menu starts with this prefix. Tauri hands the events of
+/// all menus, the widget's too, to every menu handler, so each handler keeps
+/// to its own ids.
+const MENU_PREFIX: &str = "tray:";
+const OPEN: &str = "tray:open";
+const PAUSE: &str = "tray:pause";
+const WIDGET: &str = "tray:widget";
+const SETTINGS: &str = "tray:settings";
+const QUIT: &str = "tray:quit";
 /// Menu ids of clips are this prefix followed by the clip id.
-const CLIP_PREFIX: &str = "clip:";
+const CLIP_PREFIX: &str = "tray:clip:";
 
 pub(crate) fn create(app: &AppHandle) -> tauri::Result<()> {
     let mut builder = TrayIconBuilder::with_id(TRAY_ID)
@@ -50,7 +56,7 @@ pub(crate) fn refresh(app: &AppHandle) {
 
 fn menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
     let state = app.state::<HistoryState>();
-    let (recent, paused) = {
+    let (recent, paused, widget_shown) = {
         let history = state.lock();
         let recent = history
             .list(&ClipQuery::first_page(RECENT_CLIPS))
@@ -58,7 +64,8 @@ fn menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
                 tracing::warn!(%error, "the tray menu shows no clips");
                 Vec::new()
             });
-        (recent, history.settings().capture_paused)
+        let settings = history.settings();
+        (recent, settings.capture_paused, settings.show_widget)
     };
 
     let open = MenuItem::with_id(app, OPEN, "Open Magpie", true, None::<&str>)?;
@@ -70,6 +77,14 @@ fn menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
         })
         .collect::<tauri::Result<Vec<_>>>()?;
     let pause = CheckMenuItem::with_id(app, PAUSE, "Pause capturing", true, paused, None::<&str>)?;
+    let widget = CheckMenuItem::with_id(
+        app,
+        WIDGET,
+        "Show the magpie on screen",
+        true,
+        widget_shown,
+        None::<&str>,
+    )?;
     let settings = MenuItem::with_id(app, SETTINGS, "Settings…", true, None::<&str>)?;
     let quit = MenuItem::with_id(app, QUIT, "Quit Magpie", true, None::<&str>)?;
     let first_separator = PredefinedMenuItem::separator(app)?;
@@ -80,7 +95,7 @@ fn menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
         items.extend(clips.iter().map(|item| item as &dyn IsMenuItem<Wry>));
         items.push(&second_separator);
     }
-    items.extend([&pause as &dyn IsMenuItem<Wry>, &settings, &quit]);
+    items.extend([&pause as &dyn IsMenuItem<Wry>, &widget, &settings, &quit]);
     Menu::with_items(app, &items)
 }
 
@@ -108,7 +123,11 @@ fn shorten(text: &str, max_chars: usize) -> String {
     reason = "the signature Tauri requires for menu handlers"
 )]
 fn on_menu_event(app: &AppHandle, event: MenuEvent) {
-    let result = match event.id().as_ref() {
+    let id = event.id().as_ref();
+    if !id.starts_with(MENU_PREFIX) {
+        return;
+    }
+    let result = match id {
         OPEN => {
             popup::show(app);
             Ok(())
@@ -116,6 +135,10 @@ fn on_menu_event(app: &AppHandle, event: MenuEvent) {
         PAUSE => {
             let paused = app.state::<HistoryState>().lock().settings().capture_paused;
             commands::settings::set_capture_paused(app, !paused)
+        }
+        WIDGET => {
+            let shown = app.state::<HistoryState>().lock().settings().show_widget;
+            commands::settings::set_widget_visible(app, !shown)
         }
         SETTINGS => settings_window::open(app).map_err(Into::into),
         QUIT => {

@@ -4,6 +4,7 @@ members = [
   "apps/desktop/src-tauri",
   "crates/magpie-clipboard",
   "crates/magpie-core",
+  "crates/magpie-paste",
 ]
 
 [workspace.package]
@@ -15,6 +16,7 @@ rust-version = "1.90"
 [workspace.dependencies]
 magpie-clipboard = { path = "crates/magpie-clipboard" }
 magpie-core = { path = "crates/magpie-core" }
+magpie-paste = { path = "crates/magpie-paste" }
 
 blake3 = "1.8.8"
 image = { version = "0.25.10", default-features = false, features = ["bmp", "png", "tiff"] }

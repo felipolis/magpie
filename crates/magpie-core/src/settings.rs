@@ -28,6 +28,10 @@ pub struct Settings {
     pub theme: Theme,
     pub capture_paused: bool,
     pub ignored_apps: Vec<IgnoredApp>,
+    /// What picking a clip does, unless the user asks for the other action.
+    pub pick_action: PickAction,
+    /// Whether the magpie sits on the screen, ready to be clicked.
+    pub show_widget: bool,
 }
 
 impl Default for Settings {
@@ -39,6 +43,8 @@ impl Default for Settings {
             theme: Theme::System,
             capture_paused: false,
             ignored_apps: Vec::new(),
+            pick_action: PickAction::Paste,
+            show_widget: true,
         }
     }
 }
@@ -100,6 +106,17 @@ pub enum Theme {
     System,
     Light,
     Dark,
+}
+
+/// What happens when the user picks a clip.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum PickAction {
+    /// Put it on the clipboard and paste it into the app the user was in.
+    #[default]
+    Paste,
+    /// Only put it on the clipboard.
+    Copy,
 }
 
 /// An application whose copies Magpie never records.
@@ -167,6 +184,8 @@ mod tests {
             serde_json::from_str(r#"{ "historyLimit": 50 }"#).expect("partial document");
         assert_eq!(settings.history_limit, 50);
         assert_eq!(settings.shortcut, DEFAULT_SHORTCUT);
+        assert_eq!(settings.pick_action, PickAction::Paste);
+        assert!(settings.show_widget);
     }
 
     #[test]

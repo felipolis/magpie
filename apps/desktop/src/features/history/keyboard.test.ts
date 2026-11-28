@@ -14,9 +14,18 @@ describe('popupAction', () => {
     expect(press('ArrowDown', { primaryModifier: true })).toEqual({ type: 'last' });
   });
 
-  it('copies with Enter, as plain text with Shift', () => {
-    expect(press('Enter')).toEqual({ type: 'copy', plainText: false });
-    expect(press('Enter', { shiftKey: true })).toEqual({ type: 'copy', plainText: true });
+  it('picks with Enter, the other action with the primary modifier, plain text with Shift', () => {
+    expect(press('Enter')).toEqual({ type: 'pick', alternate: false, plainText: false });
+    expect(press('Enter', { shiftKey: true })).toEqual({
+      type: 'pick',
+      alternate: false,
+      plainText: true,
+    });
+    expect(press('Enter', { primaryModifier: true })).toEqual({
+      type: 'pick',
+      alternate: true,
+      plainText: false,
+    });
   });
 
   it('selects filters with the primary modifier and a digit', () => {

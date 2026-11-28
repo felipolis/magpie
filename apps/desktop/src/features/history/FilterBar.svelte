@@ -1,4 +1,6 @@
 <script lang="ts">
+  import Check from '@lucide/svelte/icons/check';
+
   import type { ClipFilter } from '$lib/ipc/types';
   import { primaryModifierLabel } from '$lib/platform';
 
@@ -24,6 +26,7 @@
         onchange(filter.value);
       }}
     >
+      {#if filter.value === value}<Check aria-hidden="true" />{/if}
       {filter.label}
     </button>
   {/each}
@@ -32,17 +35,23 @@
 <style>
   .filters {
     display: flex;
-    gap: var(--space-1);
+    flex-wrap: wrap;
+    gap: var(--space-1-5);
   }
 
   button {
+    --icon-size: var(--size-icon-sm);
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
     height: var(--size-control-sm);
     padding: 0 var(--space-3);
-    border: var(--border-width) solid var(--color-border);
+    border: var(--border-width) solid var(--color-border-strong);
     border-radius: var(--radius-full);
     background: transparent;
     color: var(--color-text-muted);
-    font-size: var(--text-sm);
+    font-size: var(--text-md);
+    font-weight: var(--weight-medium);
     transition:
       background-color var(--duration-fast) var(--ease-standard),
       border-color var(--duration-fast) var(--ease-standard),
@@ -55,9 +64,9 @@
   }
 
   button[aria-checked='true'] {
+    padding-left: var(--space-2);
     border-color: var(--color-accent);
     background: var(--color-accent-soft);
     color: var(--color-accent);
-    font-weight: var(--weight-medium);
   }
 </style>

@@ -11,6 +11,8 @@ const SETTINGS: Settings = {
   theme: 'system',
   capturePaused: false,
   ignoredApps: [],
+  pickAction: 'paste',
+  showWidget: true,
 };
 
 function view(settings: Settings, launchAtLogin = false): SettingsView {
@@ -20,6 +22,7 @@ function view(settings: Settings, launchAtLogin = false): SettingsView {
     shortcutRegistered: true,
     defaultShortcut: 'Alt+Shift+V',
     limits: { historyLimit: { min: 10, max: 10_000 }, retentionDays: { min: 1, max: 3_650 } },
+    pasteUnavailable: null,
   };
 }
 

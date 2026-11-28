@@ -18,16 +18,16 @@
     hidePopup,
     listClips,
     openSettings,
+    pasteClip,
     setClipPinned,
     updateSettings,
   } from '$lib/ipc/commands';
   import { onHistoryChanged, onPopupShown, onSettingsChanged } from '$lib/ipc/events';
-  import type { ClipId, Settings } from '$lib/ipc/types';
+  import type { ClipId, PickAction, Settings } from '$lib/ipc/types';
   import { hasPrimaryModifier, primaryModifierLabel } from '$lib/platform';
   import { applyTheme, followSystemTheme } from '$lib/theme';
   import BrandMark from '$lib/ui/BrandMark.svelte';
   import Button from '$lib/ui/Button.svelte';
-  import IconButton from '$lib/ui/IconButton.svelte';
 
   const LIST_ID = 'clip-list';
 
@@ -35,15 +35,24 @@
     listClips,
     getClip,
     copyClip,
+    pasteClip,
     setClipPinned,
     deleteClip,
   });
 
   let settings = $state<Settings | null>(null);
+  /** Whether this system lets Magpie paste into other applications. */
+  let canPaste = $state(true);
   let now = $state(Date.now());
   let searchInput = $state<HTMLInputElement>();
 
   const narrowed = $derived(browser.search.trim() !== '' || browser.filter !== 'all');
+  /** What Enter does: the chosen action, or copy where pasting is impossible. */
+  const primaryAction = $derived<PickAction>(canPaste ? (settings?.pickAction ?? 'paste') : 'copy');
+  /** What Ctrl+Enter does, when there is a second action at all. */
+  const alternateAction = $derived<PickAction | null>(
+    canPaste ? (primaryAction === 'paste' ? 'copy' : 'paste') : null,
+  );
 
   function optionId(id: ClipId): string {
     return `clip-${String(id)}`;
@@ -61,6 +70,11 @@
     }
   }
 
+  function pick(alternate: boolean, plainText: boolean): void {
+    const action = alternate ? (alternateAction ?? primaryAction) : primaryAction;
+    void browser.pickSelected(action, plainText);
+  }
+
   function perform(action: PopupAction): void {
     switch (action.type) {
       case 'next':
@@ -75,8 +89,8 @@
       case 'last':
         void browser.selectLast();
         break;
-      case 'copy':
-        void browser.copySelected(action.plainText);
+      case 'pick':
+        pick(action.alternate, action.plainText);
         break;
       case 'toggle-pin':
         void browser.togglePinSelected();
@@ -127,6 +141,7 @@
       onSettingsChanged(useSettings),
     ];
     void getSettings().then((view) => {
+      canPaste = view.pasteUnavailable === null;
       useSettings(view.settings);
     });
     void browser.reload();
@@ -146,35 +161,22 @@
 <svelte:window onkeydown={handleKeydown} />
 
 <main class="popup">
-  <header>
+  <header class="masthead">
     <BrandMark />
-    <SearchField
-      bind:input={searchInput}
-      value={browser.search}
-      listId={LIST_ID}
-      activeOptionId={browser.selectedId === null ? null : optionId(browser.selectedId)}
-      oninput={(search) => {
-        void browser.setSearch(search);
-      }}
-    />
-    <IconButton
-      label="Settings ({primaryModifierLabel} ,)"
+    <div class="title">
+      <h1>Magpie</h1>
+      <p>Everything you copy, close at hand.</p>
+    </div>
+    <Button
       onclick={() => {
         void openSettings();
       }}
+      title="Settings ({primaryModifierLabel} ,)"
     >
-      <Settings2 />
-    </IconButton>
+      <Settings2 aria-hidden="true" />
+      Settings
+    </Button>
   </header>
-
-  <nav class="filters">
-    <FilterBar
-      value={browser.filter}
-      onchange={(filter) => {
-        void browser.setFilter(filter);
-      }}
-    />
-  </nav>
 
   {#if settings?.capturePaused}
     <div class="paused" role="status">
@@ -190,55 +192,79 @@
     </div>
   {/if}
 
-  {#if browser.loaded && browser.clips.length === 0}
-    <div class="empty">
-      <EmptyState reason={narrowed ? 'search' : 'history'} />
-    </div>
-  {:else}
-    <div class="content">
-      <div class="list">
+  <div class="panels">
+    <section class="panel history" aria-label="History">
+      <SearchField
+        bind:input={searchInput}
+        value={browser.search}
+        listId={LIST_ID}
+        activeOptionId={browser.selectedId === null ? null : optionId(browser.selectedId)}
+        oninput={(search) => {
+          void browser.setSearch(search);
+        }}
+      />
+      <FilterBar
+        value={browser.filter}
+        onchange={(filter) => {
+          void browser.setFilter(filter);
+        }}
+      />
+      {#if browser.loaded && browser.clips.length === 0}
+        <EmptyState reason={narrowed ? 'search' : 'history'} />
+      {:else}
         <ClipList
           id={LIST_ID}
           clips={browser.clips}
           selectedId={browser.selectedId}
           {now}
+          {primaryAction}
           {optionId}
           onselect={(id) => {
             void browser.select(id);
           }}
-          oncopy={(id) => {
-            void browser.select(id).then(() => browser.copySelected(false));
+          onpick={(id) => {
+            void browser.select(id).then(() => {
+              pick(false, false);
+            });
+          }}
+          ondelete={(id) => {
+            void browser.select(id).then(() => browser.deleteSelected());
           }}
           onendreached={() => {
             void browser.loadMore();
           }}
         />
-      </div>
-      <div class="preview">
-        {#if browser.detail}
-          <PreviewPane
-            clip={browser.detail}
-            {now}
-            oncopy={(plainText) => {
-              void browser.copySelected(plainText);
-            }}
-            ontogglepin={() => {
-              void browser.togglePinSelected();
-            }}
-            ondelete={() => {
-              void browser.deleteSelected();
-            }}
-          />
-        {/if}
-      </div>
-    </div>
-  {/if}
+      {/if}
+    </section>
+
+    <section class="panel preview" aria-label="Preview">
+      {#if browser.detail}
+        <PreviewPane
+          clip={browser.detail}
+          {now}
+          {primaryAction}
+          {alternateAction}
+          onpick={(alternate, plainText) => {
+            pick(alternate, plainText);
+          }}
+          ontogglepin={() => {
+            void browser.togglePinSelected();
+          }}
+          ondelete={() => {
+            void browser.deleteSelected();
+          }}
+        />
+      {:else}
+        <p class="no-preview">Select a clip to see it here.</p>
+      {/if}
+    </section>
+  </div>
 
   <footer>
     {#if browser.error}
       <p class="error" role="alert">{browser.error}</p>
     {:else}
-      <KeyboardHints />
+      <KeyboardHints {primaryAction} {alternateAction} />
     {/if}
   </footer>
 </main>
@@ -247,25 +273,23 @@
   .popup {
     display: flex;
     flex-direction: column;
+    gap: var(--space-4);
     height: 100vh;
+    padding: var(--space-5) var(--space-5) var(--space-3);
     overflow: hidden;
     background: var(--color-canvas);
   }
 
-  header {
+  .masthead {
+    position: relative;
     display: flex;
     align-items: center;
     gap: var(--space-3);
-    padding: var(--space-3) var(--space-3) var(--space-2) var(--space-4);
+    padding-bottom: var(--space-4);
   }
 
-  .filters {
-    position: relative;
-    padding: var(--space-1) var(--space-4) var(--space-3);
-  }
-
-  /* The sheen of a magpie's wing, as the line between search and results. */
-  .filters::after {
+  /* The sheen of a magpie's wing, under the app's name. */
+  .masthead::after {
     content: '';
     position: absolute;
     inset-inline: 0;
@@ -274,40 +298,60 @@
     background: var(--gradient-sheen-line);
   }
 
+  .title {
+    flex: 1;
+    min-width: 0;
+  }
+
+  h1 {
+    margin: 0;
+    font-size: var(--text-2xl);
+    font-weight: var(--weight-bold);
+    line-height: var(--leading-tight);
+  }
+
+  .title p {
+    margin: 0;
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
+  }
+
   .paused {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: var(--space-3);
     padding: var(--space-1) var(--space-2) var(--space-1) var(--space-4);
+    border-radius: var(--radius-lg);
     background: var(--color-warning-soft);
-    font-size: var(--text-sm);
   }
 
-  .empty {
-    flex: 1;
-    min-height: 0;
-  }
-
-  .content {
+  .panels {
     display: grid;
     flex: 1;
-    grid-template-columns: var(--size-list-width) minmax(0, 1fr);
+    grid-template-columns: minmax(0, var(--share-list)) minmax(0, var(--share-preview));
+    gap: var(--space-4);
     min-height: 0;
   }
 
-  .list {
+  .panel {
+    display: flex;
+    flex-direction: column;
     min-height: 0;
+    border: var(--border-width) solid var(--color-border);
+    border-radius: var(--radius-xl);
+    background: var(--color-surface);
+    box-shadow: var(--shadow-sm);
   }
 
-  .preview {
-    min-height: 0;
-    padding: var(--space-3) var(--space-3) var(--space-3) var(--space-1);
+  .history {
+    gap: var(--space-3);
+    padding: var(--space-4) var(--space-4) 0;
   }
 
-  footer {
-    padding: var(--space-2) var(--space-4);
-    border-top: var(--border-width) solid var(--color-border);
+  .no-preview {
+    margin: auto;
+    color: var(--color-text-subtle);
   }
 
   .error {

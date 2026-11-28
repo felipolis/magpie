@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { ClipId, ClipSummary } from '$lib/ipc/types';
+  import type { ClipId, ClipSummary, PickAction } from '$lib/ipc/types';
 
   import ClipRow from './ClipRow.svelte';
 
@@ -8,13 +8,26 @@
     clips: ClipSummary[];
     selectedId: ClipId | null;
     now: number;
+    primaryAction: PickAction;
     optionId: (id: ClipId) => string;
     onselect: (id: ClipId) => void;
-    oncopy: (id: ClipId) => void;
+    onpick: (id: ClipId) => void;
+    ondelete: (id: ClipId) => void;
     onendreached: () => void;
   }
 
-  let { id, clips, selectedId, now, optionId, onselect, oncopy, onendreached }: Props = $props();
+  let {
+    id,
+    clips,
+    selectedId,
+    now,
+    primaryAction,
+    optionId,
+    onselect,
+    onpick,
+    ondelete,
+    onendreached,
+  }: Props = $props();
 
   /** How close to the bottom, in rows, the next page starts loading. */
   const PRELOAD_ROWS = 5;
@@ -51,13 +64,17 @@
     <ClipRow
       {clip}
       {now}
+      {primaryAction}
       id={optionId(clip.id)}
       selected={clip.id === selectedId}
       onselect={() => {
         onselect(clip.id);
       }}
-      oncopy={() => {
-        oncopy(clip.id);
+      onpick={() => {
+        onpick(clip.id);
+      }}
+      ondelete={() => {
+        ondelete(clip.id);
       }}
     />
   {/each}
@@ -66,10 +83,13 @@
 <style>
   .list {
     display: flex;
+    flex: 1;
     flex-direction: column;
-    gap: var(--space-0-5);
-    height: 100%;
-    padding: var(--space-2);
+    gap: var(--space-2);
+    min-height: 0;
+    /* Room for the selected row's glow, and space below the last row. */
+    margin-inline: calc(-1 * var(--space-1));
+    padding: var(--space-1) var(--space-1) var(--space-4);
     overflow-y: auto;
   }
 </style>

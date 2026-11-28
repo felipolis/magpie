@@ -19,7 +19,10 @@ fn record(app: &AppHandle, capture: Capture) {
         .lock()
         .record(capture, Timestamp::now());
     match outcome {
-        Ok(RecordOutcome::Added(_) | RecordOutcome::Refreshed(_)) => events::history_changed(app),
+        Ok(RecordOutcome::Added(_) | RecordOutcome::Refreshed(_)) => {
+            events::clip_recorded(app);
+            events::history_changed(app);
+        }
         Ok(RecordOutcome::Skipped(reason)) => tracing::debug!(?reason, "a copy was not recorded"),
         Err(error) => tracing::error!(%error, "a copy could not be recorded"),
     }

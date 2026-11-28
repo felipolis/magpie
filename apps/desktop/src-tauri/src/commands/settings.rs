@@ -3,13 +3,14 @@ use std::ops::RangeInclusive;
 use magpie_core::{
     DEFAULT_SHORTCUT, HISTORY_LIMIT_RANGE, RETENTION_DAYS_RANGE, Settings, SourceSummary, Timestamp,
 };
+use magpie_paste::Availability;
 use serde::Serialize;
 use tauri::{AppHandle, Manager, State};
 use tauri_plugin_autostart::ManagerExt;
 
 use crate::error::CommandResult;
 use crate::state::HistoryState;
-use crate::{events, shortcut};
+use crate::{events, shortcut, theme, widget};
 
 /// The settings with everything the settings window needs to edit them.
 #[derive(Debug, Serialize)]
@@ -22,6 +23,8 @@ pub(crate) struct SettingsView {
     shortcut_registered: bool,
     default_shortcut: &'static str,
     limits: SettingsLimits,
+    /// Why Magpie cannot paste into other applications here, if it cannot.
+    paste_unavailable: Option<&'static str>,
 }
 
 #[derive(Debug, Serialize)]
@@ -93,6 +96,15 @@ pub(crate) fn set_capture_paused(app: &AppHandle, paused: bool) -> CommandResult
     apply(app, &settings)
 }
 
+/// Shows or hides the magpie on the screen, as the tray and widget menus do.
+pub(crate) fn set_widget_visible(app: &AppHandle, visible: bool) -> CommandResult<()> {
+    let settings = Settings {
+        show_widget: visible,
+        ..app.state::<HistoryState>().lock().settings().clone()
+    };
+    apply(app, &settings)
+}
+
 fn apply(app: &AppHandle, settings: &Settings) -> CommandResult<()> {
     settings.validate()?;
     let history = app.state::<HistoryState>();
@@ -112,6 +124,8 @@ fn apply(app: &AppHandle, settings: &Settings) -> CommandResult<()> {
         }
         return Err(error.into());
     }
+    theme::apply(app, settings.theme);
+    widget::sync(app, settings.show_widget)?;
     events::settings_changed(app, settings);
     // New retention limits may have removed clips.
     events::history_changed(app);
@@ -128,6 +142,10 @@ fn view(app: &AppHandle) -> CommandResult<SettingsView> {
         limits: SettingsLimits {
             history_limit: HISTORY_LIMIT_RANGE.into(),
             retention_days: RETENTION_DAYS_RANGE.into(),
+        },
+        paste_unavailable: match magpie_paste::availability() {
+            Availability::Available => None,
+            Availability::Unavailable(reason) => Some(reason),
         },
     })
 }

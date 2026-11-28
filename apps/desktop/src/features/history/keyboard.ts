@@ -8,7 +8,8 @@ export type PopupAction =
   | { type: 'previous' }
   | { type: 'first' }
   | { type: 'last' }
-  | { type: 'copy'; plainText: boolean }
+  /** Pick the selected clip: the chosen action, or the other one with `alternate`. */
+  | { type: 'pick'; alternate: boolean; plainText: boolean }
   | { type: 'toggle-pin' }
   | { type: 'delete' }
   | { type: 'escape' }
@@ -40,6 +41,8 @@ export function popupAction({ key, shiftKey, primaryModifier }: KeyPress): Popup
         return { type: 'first' };
       case 'arrowdown':
         return { type: 'last' };
+      case 'enter':
+        return { type: 'pick', alternate: true, plainText: shiftKey };
       case 'p':
         return { type: 'toggle-pin' };
       case 'backspace':
@@ -57,7 +60,7 @@ export function popupAction({ key, shiftKey, primaryModifier }: KeyPress): Popup
     case 'ArrowUp':
       return { type: 'previous' };
     case 'Enter':
-      return { type: 'copy', plainText: shiftKey };
+      return { type: 'pick', alternate: false, plainText: shiftKey };
     case 'Escape':
       return { type: 'escape' };
     default:

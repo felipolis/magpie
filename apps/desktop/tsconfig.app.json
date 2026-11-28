@@ -19,7 +19,7 @@
     "paths": {
       "$lib/*": ["./src/lib/*"],
       "$features/*": ["./src/features/*"],
-      "$assets/*": ["./src/assets/*"]
+      "$brand/*": ["../../brand/*"]
     }
   },
   "include": ["src/**/*.ts", "src/**/*.svelte"]

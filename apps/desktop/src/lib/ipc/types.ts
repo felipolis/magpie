@@ -69,6 +69,9 @@ export interface ClipDetail extends ClipSummary {
   files: FileEntry[];
 }
 
+/** `magpie_core::PickAction` */
+export type PickAction = 'paste' | 'copy';
+
 /** `magpie_core::Theme` */
 export type Theme = 'system' | 'light' | 'dark';
 
@@ -86,6 +89,9 @@ export interface Settings {
   theme: Theme;
   capturePaused: boolean;
   ignoredApps: IgnoredApp[];
+  pickAction: PickAction;
+  /** Whether the magpie floats on the screen. */
+  showWidget: boolean;
 }
 
 /** An inclusive range of accepted values. */
@@ -104,4 +110,6 @@ export interface SettingsView {
     historyLimit: Limit;
     retentionDays: Limit;
   };
+  /** Why Magpie cannot paste into other applications here, if it cannot. */
+  pasteUnavailable: string | null;
 }

@@ -1,5 +1,6 @@
 packages:
   - apps/*
+  - packages/*
 
 # Versions shared by more than one package, referenced as `catalog:`.
 catalog:
@@ -10,3 +11,4 @@ catalog:
   # TypeScript 7 is out, but svelte-check, typescript-eslint and Astro do not
   # support it yet.
   typescript: ~6.0.3
+  vitest: ^5.1.2

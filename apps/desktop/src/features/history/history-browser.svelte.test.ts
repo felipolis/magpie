@@ -41,6 +41,7 @@ function fakeApi(clips: ClipSummary[]) {
       return found ? Promise.resolve(detail(found)) : Promise.reject(new Error('not found'));
     }),
     copyClip: vi.fn(() => Promise.resolve()),
+    pasteClip: vi.fn(() => Promise.resolve()),
     setClipPinned: vi.fn(() => Promise.resolve()),
     deleteClip: vi.fn((id: ClipId) => {
       api.clips = api.clips.filter((candidate) => candidate.id !== id);
@@ -153,15 +154,25 @@ describe('HistoryBrowser', () => {
     expect(browser.selectedId).toBe(1);
   });
 
-  it('copies and pins the selected clip', async () => {
+  it('pastes or copies the selected clip as asked', async () => {
     const api = fakeApi(ids(1));
     const browser = new HistoryBrowser(api);
     await browser.reload();
 
-    await browser.copySelected(true);
+    await browser.pickSelected('paste', false);
+    await browser.pickSelected('copy', true);
+
+    expect(api.pasteClip).toHaveBeenCalledWith(1, false);
+    expect(api.copyClip).toHaveBeenCalledWith(1, true);
+  });
+
+  it('pins the selected clip', async () => {
+    const api = fakeApi(ids(1));
+    const browser = new HistoryBrowser(api);
+    await browser.reload();
+
     await browser.togglePinSelected();
 
-    expect(api.copyClip).toHaveBeenCalledWith(1, true);
     expect(api.setClipPinned).toHaveBeenCalledWith(1, true);
   });
 
@@ -171,7 +182,7 @@ describe('HistoryBrowser', () => {
     const browser = new HistoryBrowser(api);
     await browser.reload();
 
-    await browser.copySelected(false);
+    await browser.pickSelected('copy', false);
 
     expect(browser.error).toBe('the clipboard could not be accessed');
   });

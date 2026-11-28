@@ -24,6 +24,7 @@ pub use error::{Error, Result};
 pub use history::{History, RecordOutcome, SkipReason};
 pub use query::{ClipFilter, ClipQuery};
 pub use settings::{
-    DEFAULT_SHORTCUT, HISTORY_LIMIT_RANGE, IgnoredApp, RETENTION_DAYS_RANGE, Settings, Theme,
+    DEFAULT_SHORTCUT, HISTORY_LIMIT_RANGE, IgnoredApp, PickAction, RETENTION_DAYS_RANGE, Settings,
+    Theme,
 };
 pub use time::Timestamp;

@@ -8,7 +8,10 @@ use tauri::{
     Window, WindowEvent,
 };
 
+use magpie_paste::PasteTarget;
+
 use crate::events::POPUP_SHOWN;
+use crate::state::PasteState;
 
 /// Matches the window label in `tauri.conf.json`.
 const LABEL: &str = "popup";
@@ -60,6 +63,9 @@ fn try_show(app: &AppHandle) -> tauri::Result<()> {
     let Some(window) = app.get_webview_window(LABEL) else {
         return Err(tauri::Error::WebviewNotFound);
     };
+    // Remembered before the popup takes focus: afterwards, Magpie is the
+    // application in front.
+    app.state::<PasteState>().remember(PasteTarget::capture());
     move_next_to_pointer(app, &window)?;
     window.show()?;
     window.set_focus()?;

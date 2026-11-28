@@ -1,8 +1,10 @@
+use std::sync::Arc;
+
 use magpie_core::{ClipDetail, ClipId, ClipQuery, ClipSummary, Timestamp};
 use tauri::{AppHandle, Manager, State};
 
 use crate::error::CommandResult;
-use crate::state::{ClipboardState, HistoryState};
+use crate::state::{ClipboardState, HistoryState, PasteState};
 use crate::{events, popup};
 
 #[tauri::command]
@@ -25,6 +27,34 @@ pub(crate) async fn get_clip(
 #[tauri::command]
 pub(crate) async fn copy_clip(app: AppHandle, id: ClipId, plain_text: bool) -> CommandResult<()> {
     copy(&app, id, plain_text)?;
+    popup::hide(&app);
+    Ok(())
+}
+
+/// Puts a clip on the clipboard and pastes it into the application the user
+/// was in when the popup opened. If pasting is not possible, the clip is
+/// still on the clipboard for the user to paste.
+#[tauri::command]
+pub(crate) async fn paste_clip(app: AppHandle, id: ClipId, plain_text: bool) -> CommandResult<()> {
+    copy(&app, id, plain_text)?;
+    let target = app.state::<PasteState>().take().map(Arc::new);
+    // Focus can only be handed over from the thread whose window is in
+    // front: the main thread, which owns the popup.
+    if let Some(target) = target.clone() {
+        app.run_on_main_thread(move || target.focus())?;
+    }
+    // Waiting for focus and released keys blocks: keep it off the async
+    // runtime's threads.
+    let pasted =
+        tauri::async_runtime::spawn_blocking(move || magpie_paste::paste_into(target.as_deref()))
+            .await;
+    match pasted {
+        Ok(Ok(())) => {}
+        Ok(Err(error)) => tracing::warn!(%error, "the clip was copied but not pasted"),
+        Err(error) => tracing::error!(%error, "the paste task failed"),
+    }
+    // Giving focus back usually hides the popup already; this covers a paste
+    // that never left it.
     popup::hide(&app);
     Ok(())
 }

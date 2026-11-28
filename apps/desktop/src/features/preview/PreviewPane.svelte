@@ -1,5 +1,4 @@
 <script lang="ts">
-  import Copy from '@lucide/svelte/icons/copy';
   import Pin from '@lucide/svelte/icons/pin';
   import PinOff from '@lucide/svelte/icons/pin-off';
   import RemoveFormatting from '@lucide/svelte/icons/remove-formatting';
@@ -8,11 +7,12 @@
   import { formatBytes } from '$lib/format/bytes';
   import { formatDateTime, formatRelativeTime } from '$lib/format/relative-time';
   import { sourceIconUrl } from '$lib/ipc/assets';
-  import type { ClipDetail } from '$lib/ipc/types';
+  import type { ClipDetail, PickAction } from '$lib/ipc/types';
   import { primaryModifierLabel } from '$lib/platform';
   import Button from '$lib/ui/Button.svelte';
   import IconButton from '$lib/ui/IconButton.svelte';
   import { kindPresentation } from '$features/history/clip-kind';
+  import { pickActionPresentation } from '$features/history/pick-action';
 
   import FilesPreview from './FilesPreview.svelte';
   import ImagePreview from './ImagePreview.svelte';
@@ -22,52 +22,103 @@
   interface Props {
     clip: ClipDetail;
     now: number;
-    oncopy: (plainText: boolean) => void;
+    /** What Enter does. */
+    primaryAction: PickAction;
+    /** What Ctrl+Enter does, if pasting is possible at all. */
+    alternateAction: PickAction | null;
+    onpick: (alternate: boolean, plainText: boolean) => void;
     ontogglepin: () => void;
     ondelete: () => void;
   }
 
-  let { clip, now, oncopy, ontogglepin, ondelete }: Props = $props();
+  let { clip, now, primaryAction, alternateAction, onpick, ontogglepin, ondelete }: Props =
+    $props();
 
   const kind = $derived(kindPresentation(clip.kind));
+  const primary = $derived(pickActionPresentation(primaryAction));
+  const alternate = $derived(alternateAction ? pickActionPresentation(alternateAction) : null);
   const timesCopied = $derived(
     clip.copyCount === 1 ? 'Copied once' : `Copied ${String(clip.copyCount)} times`,
   );
 </script>
 
-<section class="preview" aria-label="Preview">
+<div class="preview">
   <header>
-    <span class="tags">
-      <span class="kind" data-kind={clip.kind}>
-        <kind.icon aria-hidden="true" />
-        {kind.label}
-      </span>
-      {#if clip.hasFormatting}<span class="badge">Formatted</span>{/if}
-      {#if clip.image}
-        <span class="detail">{clip.image.width} × {clip.image.height}</span>
-      {:else if clip.kind === 'files'}
-        <span class="detail">
-          {clip.fileCount === 1 ? '1 file' : `${String(clip.fileCount)} files`}
-        </span>
-      {/if}
+    <h2>Preview</h2>
+    <span class="kind" data-kind={clip.kind}>
+      <kind.icon aria-hidden="true" />
+      {kind.label}
     </span>
-    <span class="meta">
-      {#if clip.source}
-        {#if clip.source.hasIcon}
-          <img class="source-icon" src={sourceIconUrl(clip.source.id)} alt="" />
-        {/if}
-        {clip.source.name}
-        <span aria-hidden="true">·</span>
+    <div class="actions">
+      <IconButton
+        label={clip.pinned
+          ? `Unpin (${primaryModifierLabel} P)`
+          : `Pin, so it is never removed (${primaryModifierLabel} P)`}
+        active={clip.pinned}
+        onclick={ontogglepin}
+      >
+        {#if clip.pinned}<PinOff />{:else}<Pin />{/if}
+      </IconButton>
+      <IconButton label="Delete ({primaryModifierLabel} ⌫)" tone="danger" onclick={ondelete}>
+        <Trash />
+      </IconButton>
+      {#if clip.hasFormatting}
+        <IconButton
+          label="{primary.label} as plain text (Shift ↵)"
+          onclick={() => {
+            onpick(false, true);
+          }}
+        >
+          <RemoveFormatting />
+        </IconButton>
       {/if}
-      <time datetime={new Date(clip.copiedAt).toISOString()} title={formatDateTime(clip.copiedAt)}>
-        {formatRelativeTime(clip.copiedAt, now)}
-      </time>
-      <span aria-hidden="true">·</span>
-      {timesCopied}
-      <span aria-hidden="true">·</span>
-      {formatBytes(clip.sizeBytes)}
-    </span>
+      {#if alternate}
+        <Button
+          title="{alternate.label} ({primaryModifierLabel} ↵)"
+          onclick={() => {
+            onpick(true, false);
+          }}
+        >
+          <alternate.icon aria-hidden="true" />
+          {alternate.label}
+        </Button>
+      {/if}
+      <Button
+        variant="primary"
+        title="{primary.label} (↵)"
+        onclick={() => {
+          onpick(false, false);
+        }}
+      >
+        <primary.icon aria-hidden="true" />
+        {primary.label}
+      </Button>
+    </div>
   </header>
+
+  <p class="meta">
+    {#if clip.source}
+      {#if clip.source.hasIcon}
+        <img class="source-icon" src={sourceIconUrl(clip.source.id)} alt="" />
+      {/if}
+      <span>{clip.source.name}</span>
+      <span aria-hidden="true">·</span>
+    {/if}
+    <time datetime={new Date(clip.copiedAt).toISOString()} title={formatDateTime(clip.copiedAt)}>
+      {formatRelativeTime(clip.copiedAt, now)}
+    </time>
+    <span aria-hidden="true">·</span>
+    <span>{timesCopied}</span>
+    <span aria-hidden="true">·</span>
+    <span>{formatBytes(clip.sizeBytes)}</span>
+    {#if clip.image}
+      <span aria-hidden="true">·</span>
+      <span>{clip.image.width} × {clip.image.height}</span>
+    {:else if clip.kind === 'files'}
+      <span aria-hidden="true">·</span>
+      <span>{clip.fileCount === 1 ? '1 file' : `${String(clip.fileCount)} files`}</span>
+    {/if}
+  </p>
 
   <!-- Keyed by clip, so each newly selected clip plays the appear animation. -->
   {#key clip.id}
@@ -83,69 +134,30 @@
       {/if}
     </div>
   {/key}
-
-  <footer>
-    <Button
-      variant="primary"
-      onclick={() => {
-        oncopy(false);
-      }}
-    >
-      <Copy aria-hidden="true" />
-      Copy
-      <span class="hint">↵</span>
-    </Button>
-    {#if clip.hasFormatting}
-      <Button
-        onclick={() => {
-          oncopy(true);
-        }}
-        title="Copy as plain text (Shift ↵)"
-      >
-        <RemoveFormatting aria-hidden="true" />
-        Plain text
-      </Button>
-    {/if}
-    <span class="spacer"></span>
-    <IconButton
-      label={clip.pinned
-        ? `Unpin (${primaryModifierLabel} P)`
-        : `Pin, so it is never removed (${primaryModifierLabel} P)`}
-      active={clip.pinned}
-      onclick={ontogglepin}
-    >
-      {#if clip.pinned}<PinOff />{:else}<Pin />{/if}
-    </IconButton>
-    <IconButton label="Delete ({primaryModifierLabel} ⌫)" tone="danger" onclick={ondelete}>
-      <Trash />
-    </IconButton>
-  </footer>
-</section>
+</div>
 
 <style>
   .preview {
     display: flex;
+    flex: 1;
     flex-direction: column;
     gap: var(--space-3);
-    height: 100%;
-    padding: var(--space-4);
-    border: var(--border-width) solid var(--color-border);
-    border-radius: var(--radius-lg);
-    background: var(--color-surface);
-    box-shadow: var(--shadow-sm);
+    min-height: 0;
+    padding: var(--space-4) var(--space-5) var(--space-5);
   }
 
+  /* The actions move under the title rather than overflow a narrow pane. */
   header {
     display: flex;
-    flex-direction: column;
-    gap: var(--space-1-5);
-  }
-
-  .tags {
-    display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: var(--space-2);
-    font-size: var(--text-sm);
+  }
+
+  h2 {
+    margin: 0 var(--space-1) 0 0;
+    font-size: var(--text-lg);
+    font-weight: var(--weight-bold);
   }
 
   .kind {
@@ -155,28 +167,27 @@
     gap: var(--space-1);
     padding: var(--space-0-5) var(--space-2);
     border-radius: var(--radius-full);
-    font-weight: var(--weight-medium);
     background: var(--kind-soft);
     color: var(--kind-color);
+    font-size: var(--text-sm);
+    font-weight: var(--weight-medium);
   }
 
-  .badge {
-    padding: var(--space-0-5) var(--space-2);
-    border: var(--border-width) solid var(--color-border);
-    border-radius: var(--radius-full);
-    color: var(--color-text-muted);
-    font-size: var(--text-xs);
-  }
-
-  .detail {
-    color: var(--color-text-subtle);
+  .actions {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin-left: auto;
   }
 
   .meta {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: var(--space-1);
+    gap: var(--space-1-5);
+    margin: 0;
+    padding-bottom: var(--space-3);
+    border-bottom: var(--border-width) solid var(--color-border);
     color: var(--color-text-subtle);
     font-size: var(--text-sm);
   }
@@ -197,22 +208,5 @@
       opacity: 0;
       translate: 0 var(--motion-rise);
     }
-  }
-
-  footer {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    padding-top: var(--space-3);
-    border-top: var(--border-width) solid var(--color-border);
-  }
-
-  .hint {
-    opacity: var(--opacity-disabled);
-    font-size: var(--text-sm);
-  }
-
-  .spacer {
-    flex: 1;
   }
 </style>

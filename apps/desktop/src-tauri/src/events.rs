@@ -10,6 +10,8 @@ use crate::tray;
 const HISTORY_CHANGED: &str = "history-changed";
 /// The settings changed; the payload is the new settings.
 const SETTINGS_CHANGED: &str = "settings-changed";
+/// Something was copied and recorded; the widget reacts to it.
+const CLIP_RECORDED: &str = "clip-recorded";
 /// The popup was just shown; its interface resets for a fresh search.
 pub(crate) const POPUP_SHOWN: &str = "popup-shown";
 
@@ -27,4 +29,11 @@ pub(crate) fn settings_changed(app: &AppHandle, settings: &Settings) {
         tracing::warn!(%error, "could not announce a settings change");
     }
     tray::refresh(app);
+}
+
+/// Tells the widget that a copy was just recorded, so the magpie can react.
+pub(crate) fn clip_recorded(app: &AppHandle) {
+    if let Err(error) = app.emit(CLIP_RECORDED, ()) {
+        tracing::warn!(%error, "could not announce a recorded copy");
+    }
 }

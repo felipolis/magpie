@@ -1,10 +1,18 @@
-import type { ClipDetail, ClipFilter, ClipId, ClipQuery, ClipSummary } from '$lib/ipc/types';
+import type {
+  ClipDetail,
+  ClipFilter,
+  ClipId,
+  ClipQuery,
+  ClipSummary,
+  PickAction,
+} from '$lib/ipc/types';
 
 /** The commands the browser needs; the real ones come from `$lib/ipc`. */
 export interface HistoryApi {
   listClips(query: ClipQuery): Promise<ClipSummary[]>;
   getClip(id: ClipId): Promise<ClipDetail>;
   copyClip(id: ClipId, plainText: boolean): Promise<void>;
+  pasteClip(id: ClipId, plainText: boolean): Promise<void>;
   setClipPinned(id: ClipId, pinned: boolean): Promise<void>;
   deleteClip(id: ClipId): Promise<void>;
 }
@@ -118,12 +126,15 @@ export class HistoryBrowser {
     await this.select(this.clips.at(-1)?.id ?? null);
   }
 
-  /** Copies the selected clip; the popup then hides itself. */
-  async copySelected(plainText: boolean): Promise<void> {
+  /** Pastes or copies the selected clip; the popup then hides itself. */
+  async pickSelected(action: PickAction, plainText: boolean): Promise<void> {
     const id = this.selectedId;
-    if (id !== null) {
-      await this.#attempt(() => this.#api.copyClip(id, plainText));
+    if (id === null) {
+      return;
     }
+    await this.#attempt(() =>
+      action === 'paste' ? this.#api.pasteClip(id, plainText) : this.#api.copyClip(id, plainText),
+    );
   }
 
   async togglePinSelected(): Promise<void> {

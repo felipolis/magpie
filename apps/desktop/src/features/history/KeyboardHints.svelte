@@ -1,19 +1,42 @@
 <script lang="ts">
+  import type { PickAction } from '$lib/ipc/types';
   import { primaryModifierLabel } from '$lib/platform';
   import Kbd from '$lib/ui/Kbd.svelte';
 
-  const HINTS = [
+  import { pickActionPresentation } from './pick-action';
+
+  interface Props {
+    primaryAction: PickAction;
+    alternateAction: PickAction | null;
+  }
+
+  let { primaryAction, alternateAction }: Props = $props();
+
+  interface Hint {
+    keys: string[];
+    label: string;
+  }
+
+  const hints = $derived<Hint[]>([
     { keys: ['↑', '↓'], label: 'Move' },
-    { keys: ['↵'], label: 'Copy' },
+    { keys: ['↵'], label: pickActionPresentation(primaryAction).label },
+    ...(alternateAction
+      ? [
+          {
+            keys: [primaryModifierLabel, '↵'],
+            label: pickActionPresentation(alternateAction).label,
+          },
+        ]
+      : []),
     { keys: ['Shift', '↵'], label: 'Plain text' },
     { keys: [primaryModifierLabel, 'P'], label: 'Pin' },
     { keys: [primaryModifierLabel, '⌫'], label: 'Delete' },
     { keys: ['Esc'], label: 'Close' },
-  ];
+  ]);
 </script>
 
 <ul class="hints" aria-label="Keyboard shortcuts">
-  {#each HINTS as hint (hint.label)}
+  {#each hints as hint (hint.label)}
     <li>
       {#each hint.keys as key (key)}<Kbd>{key}</Kbd>{/each}
       <span>{hint.label}</span>
@@ -25,7 +48,7 @@
   .hints {
     display: flex;
     flex-wrap: wrap;
-    gap: var(--space-1) var(--space-4);
+    gap: var(--space-1) var(--space-5);
     margin: 0;
     padding: 0;
     list-style: none;

@@ -39,16 +39,15 @@
   .search {
     --icon-size: var(--size-icon);
     display: flex;
-    flex: 1;
+    flex: none;
     align-items: center;
-    gap: var(--space-2);
+    gap: var(--space-3);
     height: var(--size-search);
-    padding: 0 var(--space-3);
+    padding: 0 var(--space-4);
     border: var(--border-width) solid var(--color-border);
-    border-radius: var(--radius-full);
-    background: var(--color-surface);
+    border-radius: var(--radius-lg);
+    background: var(--color-surface-sunken);
     color: var(--color-text-subtle);
-    box-shadow: var(--shadow-sm);
     transition:
       border-color var(--duration-fast) var(--ease-standard),
       box-shadow var(--duration-fast) var(--ease-standard);

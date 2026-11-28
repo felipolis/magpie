@@ -1,5 +1,6 @@
 <script lang="ts">
-  import type { Theme } from '$lib/ipc/types';
+  import type { PickAction, Theme } from '$lib/ipc/types';
+  import { primaryModifierLabel } from '$lib/platform';
   import SegmentedControl from '$lib/ui/SegmentedControl.svelte';
   import SettingRow from '$lib/ui/SettingRow.svelte';
   import SettingsSection from '$lib/ui/SettingsSection.svelte';
@@ -14,6 +15,11 @@
     { value: 'system', label: 'System' },
     { value: 'light', label: 'Light' },
     { value: 'dark', label: 'Dark' },
+  ];
+
+  const PICK_ACTIONS: readonly { value: PickAction; label: string }[] = [
+    { value: 'paste', label: 'Paste it' },
+    { value: 'copy', label: 'Only copy it' },
   ];
 </script>
 
@@ -31,6 +37,32 @@
         defaultShortcut={view.defaultShortcut}
         onchange={(shortcut) => {
           void editor.update({ shortcut });
+        }}
+      />
+    </SettingRow>
+    <SettingRow
+      label="When you pick a clip"
+      description={view.pasteUnavailable ??
+        `Paste puts it straight into the app you were using. The other action is always ${primaryModifierLabel} + Enter away.`}
+    >
+      <SegmentedControl
+        options={PICK_ACTIONS}
+        value={view.settings.pickAction}
+        label="When you pick a clip"
+        onchange={(pickAction) => {
+          void editor.update({ pickAction });
+        }}
+      />
+    </SettingRow>
+    <SettingRow
+      label="Show the magpie on screen"
+      description="Click the bird to open your history without leaving the app you are typing in."
+    >
+      <Switch
+        checked={view.settings.showWidget}
+        label="Show the magpie on screen"
+        onchange={(showWidget) => {
+          void editor.update({ showWidget });
         }}
       />
     </SettingRow>

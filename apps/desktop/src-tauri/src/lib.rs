@@ -11,13 +11,16 @@ mod retention;
 mod settings_window;
 mod shortcut;
 mod state;
+mod theme;
 mod tray;
+mod widget;
 
 use magpie_core::History;
 use tauri::{App, Manager};
+use tauri_plugin_window_state::StateFlags;
 use tracing_subscriber::EnvFilter;
 
-use crate::state::{ClipboardState, HistoryState};
+use crate::state::{ClipboardState, HistoryState, PasteState};
 
 /// The history database, inside the app's data folder.
 const DATABASE_FILE: &str = "history.sqlite3";
@@ -46,11 +49,13 @@ pub fn run() -> tauri::Result<()> {
         ))
         .plugin(tauri_plugin_autostart::Builder::new().build())
         .plugin(shortcut::plugin())
+        .plugin(window_state_plugin())
         .register_asynchronous_uri_scheme_protocol(assets::SCHEME, assets::handle)
         .invoke_handler(tauri::generate_handler![
             commands::history::list_clips,
             commands::history::get_clip,
             commands::history::copy_clip,
+            commands::history::paste_clip,
             commands::history::set_clip_pinned,
             commands::history::delete_clip,
             commands::history::clear_history,
@@ -60,6 +65,8 @@ pub fn run() -> tauri::Result<()> {
             commands::settings::list_sources,
             commands::windows::hide_popup,
             commands::windows::open_settings,
+            commands::windows::toggle_popup,
+            commands::windows::open_widget_menu,
         ])
         .on_window_event(popup::on_window_event)
         .setup(|app| setup(app).map_err(Into::into))
@@ -73,7 +80,11 @@ fn setup(app: &mut App) -> Result<(), error::SetupError> {
 
     let history = History::open(&app.path().app_data_dir()?.join(DATABASE_FILE))?;
     let shortcut = history.settings().shortcut.clone();
+    let show_widget = history.settings().show_widget;
+    let theme = history.settings().theme;
     app.manage(HistoryState::new(history));
+    theme::apply(app.handle(), theme);
+    app.manage(PasteState::default());
     app.manage(ClipboardState::new(capture::start(app.handle().clone())?));
 
     // Another application may own the shortcut; Magpie still runs, and the
@@ -82,6 +93,18 @@ fn setup(app: &mut App) -> Result<(), error::SetupError> {
         tracing::warn!(%error, %shortcut, "the global shortcut is not available");
     }
     tray::create(app.handle())?;
+    widget::sync(app.handle(), show_widget)?;
     retention::schedule(app.handle().clone());
     Ok(())
+}
+
+/// Remembers where the user left the widget. The popup places itself next
+/// to the pointer and the settings window is centered, so only the widget's
+/// position is saved, and the widget restores it itself once it exists.
+fn window_state_plugin() -> tauri::plugin::TauriPlugin<tauri::Wry> {
+    tauri_plugin_window_state::Builder::default()
+        .with_state_flags(StateFlags::POSITION)
+        .with_denylist(&["popup", "settings"])
+        .skip_initial_state(widget::LABEL)
+        .build()
 }

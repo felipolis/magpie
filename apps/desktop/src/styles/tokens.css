@@ -15,14 +15,16 @@
     'Segoe UI Variable Text', 'Segoe UI', -apple-system, BlinkMacSystemFont, 'SF Pro Text',
     system-ui, Ubuntu, Cantarell, 'Noto Sans', sans-serif;
 
-  --text-xs: 0.6875rem; /* 11px: keyboard hints, counters */
-  --text-sm: 0.75rem; /* 12px: secondary lines */
-  --text-md: 0.8125rem; /* 13px: body */
-  --text-lg: 0.9375rem; /* 15px: search, preview text */
-  --text-xl: 1.125rem; /* 18px: window titles */
+  --text-xs: 0.75rem; /* 12px: keyboard hints, badges */
+  --text-sm: 0.8125rem; /* 13px: secondary lines */
+  --text-md: 0.875rem; /* 14px: body */
+  --text-lg: 1rem; /* 16px: search, preview text, panel titles */
+  --text-xl: 1.25rem; /* 20px: window titles */
+  --text-2xl: 1.5rem; /* 24px: the app name */
 
   --weight-medium: 500;
   --weight-semibold: 600;
+  --weight-bold: 700;
 
   --leading-tight: 1.25;
   --leading-normal: 1.5;
@@ -42,6 +44,7 @@
   --radius-sm: 0.375rem;
   --radius-md: 0.5rem;
   --radius-lg: 0.75rem;
+  --radius-xl: 1rem;
   --radius-full: 999px;
   --border-width: 1px;
   --focus-ring-width: 2px;
@@ -49,22 +52,25 @@
   --press-offset: 1px;
 
   /* Sizes */
-  --size-control-sm: 1.625rem;
-  --size-control: 2rem;
-  --size-icon-sm: 0.875rem;
-  --size-icon: 1rem;
-  --size-icon-lg: 1.25rem;
-  --size-clip-visual: 2.25rem;
-  --size-source-icon: 1rem;
-  --size-switch-width: 2.125rem;
-  --size-switch-height: 1.25rem;
-  --size-list-width: 19rem;
+  --size-control-sm: 2rem;
+  --size-control: 2.5rem;
+  --size-icon-sm: 1rem;
+  --size-icon: 1.125rem;
+  --size-icon-lg: 1.5rem;
+  --size-clip-visual: 2.75rem;
+  --size-source-icon: 1.125rem;
+  --size-switch-width: 2.5rem;
+  --size-switch-height: 1.5rem;
+  /* The list and preview panels share the width in these proportions. */
+  --share-list: 9fr;
+  --share-preview: 11fr;
+  --size-empty-message: 22rem;
   --size-settings-label: 20rem;
   --size-dialog-width: 26rem;
-  --size-search: 2.25rem;
-  --size-brand-mark: 1.75rem;
+  --size-search: 2.75rem;
+  --size-brand-mark: 2.5rem;
   --size-brand-mark-lg: 3.5rem;
-  --size-illustration: 10rem;
+  --size-illustration: 12rem;
   --size-sheen-line: 2px;
   --size-selection-bar: 3px;
   --icon-stroke: 1.75;
@@ -75,6 +81,24 @@
   --ease-standard: cubic-bezier(0.2, 0, 0, 1);
   /* How far content travels as it appears. */
   --motion-rise: 0.25rem;
+
+  /* The magpie on the screen */
+  --size-widget-bird: 6.75rem;
+  --size-widget-sparkle: 1.5rem;
+  /* A faint light rim keeps the black bird visible on dark wallpapers. */
+  --widget-halo: drop-shadow(0 0 0.09375rem rgb(255 255 255 / 55%));
+  --widget-shadow: drop-shadow(0 0.25rem 0.375rem rgb(0 0 0 / 35%));
+  --widget-breathe-duration: 3.6s;
+  --widget-breathe-scale: 1.03;
+  --widget-hop-duration: 420ms;
+  --widget-hop-height: 0.5rem;
+  --widget-flutter-duration: 120ms;
+  --widget-flutter-lift: 0.1875rem;
+  --widget-peck-duration: 220ms;
+  --widget-peck-dip: 0.25rem;
+  --widget-peck-tilt: 4deg;
+  --widget-sparkle-duration: 800ms;
+  --widget-sparkle-rise: 0.75rem;
 
   /*
     The iridescent sheen of the magpie's wings: the brand's signature, kept

@@ -23,7 +23,7 @@ export default defineConfig({
     alias: {
       $lib: fromRoot('./src/lib'),
       $features: fromRoot('./src/features'),
-      $assets: fromRoot('./src/assets'),
+      $brand: fromRoot('../../brand'),
     },
   },
   // Keep Rust compiler errors visible in the terminal.
@@ -43,6 +43,7 @@ export default defineConfig({
       input: {
         popup: fromRoot('./popup.html'),
         settings: fromRoot('./settings.html'),
+        widget: fromRoot('./widget.html'),
       },
     },
   },

@@ -1,23 +1,31 @@
 <script lang="ts">
   import Pin from '@lucide/svelte/icons/pin';
+  import X from '@lucide/svelte/icons/x';
 
   import { formatDateTime, formatRelativeTime } from '$lib/format/relative-time';
   import { sourceIconUrl } from '$lib/ipc/assets';
-  import type { ClipSummary } from '$lib/ipc/types';
+  import type { ClipSummary, PickAction } from '$lib/ipc/types';
+  import IconButton from '$lib/ui/IconButton.svelte';
 
-  import { clipTitle } from './clip-kind';
+  import { clipTitle, kindPresentation } from './clip-kind';
   import ClipVisual from './ClipVisual.svelte';
+  import { pickActionPresentation } from './pick-action';
 
   interface Props {
     clip: ClipSummary;
     id: string;
     selected: boolean;
     now: number;
+    primaryAction: PickAction;
     onselect: () => void;
-    oncopy: () => void;
+    onpick: () => void;
+    ondelete: () => void;
   }
 
-  let { clip, id, selected, now, onselect, oncopy }: Props = $props();
+  let { clip, id, selected, now, primaryAction, onselect, onpick, ondelete }: Props = $props();
+
+  const kind = $derived(kindPresentation(clip.kind));
+  const pick = $derived(pickActionPresentation(primaryAction));
 </script>
 
 <div
@@ -28,10 +36,10 @@
   tabindex="-1"
   aria-selected={selected}
   onclick={onselect}
-  ondblclick={oncopy}
+  ondblclick={onpick}
   onkeydown={(event) => {
     if (event.key === 'Enter') {
-      oncopy();
+      onpick();
     }
   }}
 >
@@ -39,42 +47,77 @@
   <div class="text">
     <span class="title">{clipTitle(clip)}</span>
     <span class="meta">
+      <span>{kind.label}</span>
+      <span aria-hidden="true">·</span>
+      <time datetime={new Date(clip.copiedAt).toISOString()} title={formatDateTime(clip.copiedAt)}>
+        {formatRelativeTime(clip.copiedAt, now)}
+      </time>
       {#if clip.source}
+        <span aria-hidden="true">·</span>
         {#if clip.source.hasIcon}
           <img class="source-icon" src={sourceIconUrl(clip.source.id)} alt="" />
         {/if}
         <span class="source">{clip.source.name}</span>
-        <span aria-hidden="true">·</span>
       {/if}
-      <time datetime={new Date(clip.copiedAt).toISOString()} title={formatDateTime(clip.copiedAt)}>
-        {formatRelativeTime(clip.copiedAt, now)}
-      </time>
     </span>
   </div>
   {#if clip.pinned}
     <span class="pin" title="Pinned"><Pin aria-label="Pinned" /></span>
   {/if}
+  <!-- Quick actions; the keyboard reaches the same ones from the list. -->
+  <div class="actions">
+    <IconButton
+      label={pick.label}
+      tabindex={-1}
+      onclick={(event: MouseEvent) => {
+        event.stopPropagation();
+        onpick();
+      }}
+    >
+      <pick.icon />
+    </IconButton>
+    <IconButton
+      label="Delete"
+      tone="danger"
+      tabindex={-1}
+      onclick={(event: MouseEvent) => {
+        event.stopPropagation();
+        ondelete();
+      }}
+    >
+      <X />
+    </IconButton>
+  </div>
 </div>
 
 <style>
   .row {
     position: relative;
     display: flex;
+    flex: none;
     align-items: center;
     gap: var(--space-3);
-    padding: var(--space-2);
-    border-radius: var(--radius-md);
+    padding: var(--space-3) var(--space-2) var(--space-3) var(--space-3);
+    border: var(--border-width) solid var(--color-border);
+    border-radius: var(--radius-lg);
+    background: var(--color-surface);
     outline: none;
-    transition: background-color var(--duration-fast) var(--ease-standard);
+    transition:
+      background-color var(--duration-fast) var(--ease-standard),
+      border-color var(--duration-fast) var(--ease-standard),
+      box-shadow var(--duration-fast) var(--ease-standard);
   }
 
   .row:hover {
-    background: var(--color-hover);
+    border-color: var(--color-border-strong);
+    background: var(--color-surface-sunken);
   }
 
   .selected,
   .selected:hover {
+    border-color: var(--color-accent);
     background: var(--color-accent-soft);
+    box-shadow: 0 0 0 var(--focus-ring-width) var(--color-accent-soft);
   }
 
   /* The selected clip is marked with the sheen of the magpie's wing. */
@@ -82,7 +125,7 @@
     content: '';
     position: absolute;
     inset-block: var(--space-3);
-    left: 0;
+    left: calc(-1 * var(--border-width));
     width: var(--size-selection-bar);
     border-radius: var(--radius-full);
     background: var(--gradient-sheen);
@@ -94,16 +137,12 @@
     opacity: 1;
   }
 
-  .selected .title {
-    font-weight: var(--weight-medium);
-  }
-
   .text {
     display: flex;
     flex: 1;
     flex-direction: column;
+    gap: var(--space-1);
     min-width: 0;
-    gap: var(--space-0-5);
   }
 
   .title,
@@ -114,13 +153,14 @@
   }
 
   .title {
+    font-weight: var(--weight-semibold);
     line-height: var(--leading-tight);
   }
 
   .meta {
     display: flex;
     align-items: center;
-    gap: var(--space-1);
+    gap: var(--space-1-5);
     color: var(--color-text-subtle);
     font-size: var(--text-sm);
     line-height: var(--leading-tight);
@@ -145,5 +185,18 @@
     --icon-size: var(--size-icon-sm);
     display: inline-flex;
     color: var(--color-accent);
+  }
+
+  /* Quick actions show on the row under the pointer and on the selected one. */
+  .actions {
+    display: flex;
+    flex: none;
+    opacity: 0;
+    transition: opacity var(--duration-fast) var(--ease-standard);
+  }
+
+  .row:hover .actions,
+  .selected .actions {
+    opacity: 1;
   }
 </style>

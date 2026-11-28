@@ -22,3 +22,10 @@ export function onPopupShown(handler: () => void): Promise<UnlistenFn> {
     handler();
   });
 }
+
+/** A copy was just recorded in the history. */
+export function onClipRecorded(handler: () => void): Promise<UnlistenFn> {
+  return listen('clip-recorded', () => {
+    handler();
+  });
+}
