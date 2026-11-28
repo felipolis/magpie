@@ -1,0 +1,84 @@
+{
+  "sources": {
+    "code": {
+      "name": "Visual Studio Code",
+      "identity": "C:\\Program Files\\Microsoft VS Code\\Code.exe"
+    },
+    "edge": {
+      "name": "Microsoft Edge",
+      "identity": "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe"
+    },
+    "explorer": {
+      "name": "Windows Explorer",
+      "identity": "C:\\Windows\\explorer.exe"
+    },
+    "notepad": {
+      "name": "Notepad",
+      "identity": "C:\\Windows\\System32\\notepad.exe"
+    },
+    "notion": {
+      "name": "Notion",
+      "identity": "C:\\Program Files\\Notion\\Notion.exe"
+    }
+  },
+  "clips": [
+    {
+      "minutesAgo": 2880,
+      "source": "notion",
+      "text": "Everything you copy, close at hand.",
+      "pinned": true
+    },
+    {
+      "minutesAgo": 1500,
+      "source": "edge",
+      "image": "../../brand/icon.png"
+    },
+    {
+      "minutesAgo": 400,
+      "source": "code",
+      "text": "#1FA39A"
+    },
+    {
+      "minutesAgo": 180,
+      "source": "notepad",
+      "text": "Thanks for reaching out! I'm away until Monday and will reply as soon as I'm back.",
+      "pinned": true
+    },
+    {
+      "minutesAgo": 95,
+      "source": "edge",
+      "text": "https://github.com/felipolis/magpie"
+    },
+    {
+      "minutesAgo": 60,
+      "source": "notepad",
+      "text": "Design review moved to Thursday, 3 pm, in the Kestrel room."
+    },
+    {
+      "minutesAgo": 38,
+      "source": "explorer",
+      "files": ["launch-notes.md", "magpie-icon.png", "screenshots.zip"]
+    },
+    {
+      "minutesAgo": 21,
+      "source": "code",
+      "text": "let outcome = history.record(capture, Timestamp::now())?;\nif let RecordOutcome::Added(id) = outcome {\n    println!(\"saved clip {id}\");\n}"
+    },
+    {
+      "minutesAgo": 12,
+      "source": "notion",
+      "text": "Launch checklist\nRecord the demo video\nWrite the release notes\nShip version 0.3.0",
+      "html": "<h3>Launch checklist</h3><ul><li><s>Record the demo video</s></li><li>Write the <b>release notes</b></li><li>Ship version <code>0.3.0</code> 🚀</li></ul>"
+    },
+    {
+      "minutesAgo": 6,
+      "source": "edge",
+      "text": "https://v2.tauri.app/start/"
+    },
+    {
+      "minutesAgo": 2,
+      "source": "edge",
+      "image": "../../brand/illustrations/empty-history.png"
+    }
+  ]
+}

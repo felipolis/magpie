@@ -1,0 +1,4 @@
+{
+  "$schema": "../../apps/desktop/node_modules/@tauri-apps/cli/config.schema.json",
+  "identifier": "app.magpie.demo"
+}
