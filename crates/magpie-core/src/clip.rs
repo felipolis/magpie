@@ -177,6 +177,8 @@ pub struct ClipDetail {
     pub text_truncated: bool,
     pub html: Option<String>,
     pub files: Vec<FileEntry>,
+    /// The text read from an image, once it was read and held any.
+    pub image_text: Option<String>,
 }
 
 #[cfg(test)]

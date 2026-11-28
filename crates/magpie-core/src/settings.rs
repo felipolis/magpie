@@ -21,6 +21,10 @@ pub const SECRET_LIFETIME_MINUTES: u32 = 5;
 /// setting added later falls back to its default in older databases.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each is an independent switch in the settings window"
+)]
 pub struct Settings {
     /// The global shortcut, in the accelerator syntax of the desktop shell.
     pub shortcut: String,
@@ -38,6 +42,10 @@ pub struct Settings {
     pub secrets: SecretHandling,
     /// Whether Magpie looks for newer versions on its own.
     pub check_for_updates: bool,
+    /// Whether copied images are read, so searching finds their text.
+    pub read_image_text: bool,
+    /// Whether clips can be found by what they mean.
+    pub search_by_meaning: bool,
 }
 
 impl Default for Settings {
@@ -53,6 +61,9 @@ impl Default for Settings {
             show_widget: true,
             secrets: SecretHandling::ForgetSoon,
             check_for_updates: true,
+            // Both download models, so the user turns them on.
+            read_image_text: false,
+            search_by_meaning: false,
         }
     }
 }

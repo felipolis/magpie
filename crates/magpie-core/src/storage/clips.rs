@@ -258,14 +258,7 @@ pub(crate) fn list(connection: &Connection, query: &ClipQuery) -> Result<Vec<Cli
     let mut sql = format!("{SUMMARY_SELECT} WHERE 1 = 1");
     let mut parameters: Vec<Value> = Vec::new();
 
-    match query.filter {
-        ClipFilter::All => {}
-        ClipFilter::Pinned => sql.push_str(" AND c.pinned = 1"),
-        ClipFilter::Text => push_kind(&mut sql, &mut parameters, ClipKind::Text),
-        ClipFilter::Links => push_kind(&mut sql, &mut parameters, ClipKind::Link),
-        ClipFilter::Images => push_kind(&mut sql, &mut parameters, ClipKind::Image),
-        ClipFilter::Files => push_kind(&mut sql, &mut parameters, ClipKind::Files),
-    }
+    push_filter(&mut sql, &mut parameters, query.filter);
 
     let (indexed, scanned): (Vec<&str>, Vec<&str>) = query
         .search
@@ -346,6 +339,18 @@ fn blob(connection: &Connection, sql: &str, id: ClipId) -> Result<Option<Vec<u8>
         })
         .optional()?;
     value.ok_or(Error::ClipNotFound(id))
+}
+
+/// Narrows a query on `clips AS c` to the clips a filter shows.
+pub(crate) fn push_filter(sql: &mut String, parameters: &mut Vec<Value>, filter: ClipFilter) {
+    match filter {
+        ClipFilter::All => {}
+        ClipFilter::Pinned => sql.push_str(" AND c.pinned = 1"),
+        ClipFilter::Text => push_kind(sql, parameters, ClipKind::Text),
+        ClipFilter::Links => push_kind(sql, parameters, ClipKind::Link),
+        ClipFilter::Images => push_kind(sql, parameters, ClipKind::Image),
+        ClipFilter::Files => push_kind(sql, parameters, ClipKind::Files),
+    }
 }
 
 fn push_kind(sql: &mut String, parameters: &mut Vec<Value>, kind: ClipKind) {

@@ -1,3 +1,7 @@
+mod index;
+
+pub use index::{Relevance, VectorInput};
+
 use std::path::{Path, PathBuf};
 
 use magpie_detect::{content_type, sensitive};
@@ -193,6 +197,7 @@ impl History {
                 .html
                 .filter(|html| html.len() <= PREVIEW_HTML_MAX_BYTES),
             files,
+            image_text: self.image_text(id)?,
         })
     }
 
