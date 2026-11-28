@@ -36,6 +36,9 @@ pub(crate) enum CommandError {
 
     #[error("search by meaning is not ready yet")]
     MeaningNotReady,
+
+    #[error("the assistant is not ready yet")]
+    AssistantNotReady,
 }
 
 impl Serialize for CommandError {

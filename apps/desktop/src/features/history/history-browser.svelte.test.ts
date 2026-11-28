@@ -31,6 +31,7 @@ function detail(summary: ClipSummary): ClipDetail {
     html: null,
     files: [],
     imageText: null,
+    imageDescription: null,
   };
 }
 

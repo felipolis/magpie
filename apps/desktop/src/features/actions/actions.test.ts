@@ -35,6 +35,7 @@ function clip(
     html: null,
     files: [],
     imageText: null,
+    imageDescription: null,
   };
 }
 

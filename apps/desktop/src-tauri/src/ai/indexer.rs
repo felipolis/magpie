@@ -1,6 +1,6 @@
-//! Works through the history in the background: reads the text of images
-//! and makes the vectors of clips, newest first, a few at a time, so new
-//! copies are indexed within seconds and the old ones follow.
+//! Works through the history in the background: reads the text of images,
+//! describes them and makes the vectors of clips, newest first, a few at a
+//! time, so new copies are indexed within seconds and the old ones follow.
 
 use std::thread;
 use std::time::Duration;
@@ -16,6 +16,9 @@ use crate::state::HistoryState;
 
 /// Clips taken from the history at a time.
 const BATCH: u32 = 8;
+/// Images described at a time: a description takes seconds, and a rewrite
+/// the user asked for waits behind it.
+const DESCRIPTION_BATCH: u32 = 1;
 /// How long the indexer rests when there is nothing to do.
 const IDLE: Duration = Duration::from_secs(3);
 const THREAD_NAME: &str = "magpie-indexer";
@@ -36,12 +39,13 @@ pub(super) fn start(app: AppHandle) {
         .spawn(move || {
             loop {
                 let read = read_images(&app);
+                let described = describe_images(&app);
                 let embedded = embed_clips(&app);
-                if read > 0 {
-                    // Images are now found by their text.
+                if read + described > 0 {
+                    // Images are now found by their text and description.
                     events::history_changed(&app);
                 }
-                if read == 0 && embedded == 0 {
+                if read + described + embedded == 0 {
                     thread::sleep(IDLE);
                 }
             }
@@ -78,6 +82,41 @@ fn read_images(app: &AppHandle) -> usize {
             .set_image_text(id, text.as_deref().unwrap_or_default());
         if let Err(error) = saved {
             tracing::error!(%error, %id, "the text of an image could not be saved");
+        }
+    }
+    pending.len()
+}
+
+/// Describes a few images with the assistant, returning how many.
+fn describe_images(app: &AppHandle) -> usize {
+    let state = app.state::<AiState>();
+    if state.assistant().is_none() {
+        return 0;
+    }
+    let pending = app
+        .state::<HistoryState>()
+        .lock()
+        .undescribed_images(DESCRIPTION_BATCH);
+    let pending = pending.unwrap_or_else(|error| {
+        tracing::error!(%error, "images to describe could not be listed");
+        Vec::new()
+    });
+    for &id in &pending {
+        let description = image_of(app, id).and_then(|image| {
+            let assistant = state.assistant();
+            assistant
+                .as_ref()?
+                .describe(&image)
+                .inspect_err(|error| tracing::warn!(%error, %id, "an image could not be described"))
+                .ok()
+        });
+        // An image that fails is stored as described, so it is not tried again.
+        let saved = app
+            .state::<HistoryState>()
+            .lock()
+            .set_image_description(id, description.as_deref().unwrap_or_default());
+        if let Err(error) = saved {
+            tracing::error!(%error, %id, "the description of an image could not be saved");
         }
     }
     pending.len()

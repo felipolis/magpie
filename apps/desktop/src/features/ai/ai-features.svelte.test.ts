@@ -7,7 +7,7 @@ import { AiFeatures, downloadShare } from './ai-features.svelte';
 const SIZE = 1000;
 
 function status(imageText: AiFeatureStatus, meaning: AiFeatureStatus): AiStatus {
-  return { imageText, meaning };
+  return { imageText, meaning, assistant: OFF, assistantLight: OFF };
 }
 
 const OFF: AiFeatureStatus = { phase: 'off', downloadSize: SIZE };

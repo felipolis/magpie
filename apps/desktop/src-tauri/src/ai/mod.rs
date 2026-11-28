@@ -1,7 +1,8 @@
-//! The local AI features: reading text in images and search by meaning.
-//! Turning one on downloads what it needs (once), loads its models and lets
-//! the indexer work through the history; turning it off forgets what it
-//! found and deletes its files.
+//! The local AI features: reading text in images, search by meaning and
+//! the assistant (which rewrites texts and describes images). Turning one
+//! on downloads what it needs (once), loads its models and lets the indexer
+//! work through the history; turning it off forgets what it found and
+//! deletes its files.
 
 mod indexer;
 
@@ -11,14 +12,14 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 use std::thread;
 
-use magpie_ai::{Embedder, ImageReader, Runtime};
-use magpie_core::Settings;
+use magpie_ai::{Assistant, Embedder, ImageReader, Runtime};
+use magpie_core::{AssistantChoice, Settings};
 use magpie_models::{Feature, ModelStore, Progress, catalog};
 use serde::Serialize;
 use tauri::{AppHandle, Manager};
 
 use crate::commands;
-use crate::error::CommandResult;
+use crate::error::{CommandError, CommandResult};
 use crate::events;
 use crate::state::HistoryState;
 
@@ -44,7 +45,7 @@ pub(crate) enum Phase {
     Failed {
         error: String,
     },
-    /// No ONNX Runtime exists for this computer.
+    /// No runtime (ONNX Runtime or llama.cpp) exists for this computer.
     Unavailable,
 }
 
@@ -62,6 +63,8 @@ pub(crate) struct FeatureStatus {
 pub(crate) struct AiStatus {
     image_text: FeatureStatus,
     meaning: FeatureStatus,
+    assistant: FeatureStatus,
+    assistant_light: FeatureStatus,
 }
 
 #[derive(Debug)]
@@ -73,6 +76,8 @@ pub(crate) struct AiState {
     /// its own, so reading a large image never holds up a search.
     reader: Mutex<Option<ImageReader>>,
     embedder: Mutex<Option<Embedder>>,
+    /// The running assistant server, whichever model it serves.
+    assistant: Mutex<Option<Assistant>>,
     phases: Mutex<HashMap<Feature, Phase>>,
     /// Stops the download of a feature that was turned off meanwhile.
     cancels: Mutex<HashMap<Feature, Arc<AtomicBool>>>,
@@ -85,6 +90,7 @@ impl AiState {
             runtime: OnceLock::new(),
             reader: Mutex::default(),
             embedder: Mutex::default(),
+            assistant: Mutex::default(),
             phases: Mutex::default(),
             cancels: Mutex::default(),
         }
@@ -98,12 +104,18 @@ impl AiState {
         self.embedder.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
+    pub(crate) fn assistant(&self) -> MutexGuard<'_, Option<Assistant>> {
+        self.assistant
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+    }
+
     fn phases(&self) -> MutexGuard<'_, HashMap<Feature, Phase>> {
         self.phases.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     fn phase(&self, feature: Feature) -> Phase {
-        if catalog::RUNTIME.is_none() {
+        if feature.assets().is_none() {
             return Phase::Unavailable;
         }
         self.phases().get(&feature).cloned().unwrap_or(Phase::Off)
@@ -117,6 +129,8 @@ impl AiState {
         AiStatus {
             image_text: status(Feature::ImageText),
             meaning: status(Feature::Meaning),
+            assistant: status(Feature::Assistant),
+            assistant_light: status(Feature::AssistantLight),
         }
     }
 }
@@ -132,12 +146,24 @@ pub(crate) fn start(app: &AppHandle) {
     indexer::start(app.clone());
 }
 
-/// Turns a feature on or off, saving the choice.
+/// Stops the assistant server as Magpie quits, where no job object ties it
+/// to Magpie.
+pub(crate) fn stop(app: &AppHandle) {
+    *app.state::<AiState>().assistant() = None;
+}
+
+/// Turns a feature on or off, saving the choice. Turning on one assistant
+/// model turns the other off.
 pub(crate) fn set_enabled(app: &AppHandle, feature: Feature, enabled: bool) -> CommandResult<()> {
-    commands::settings::change(app, |settings| match feature {
-        Feature::ImageText => settings.read_image_text = enabled,
-        Feature::Meaning => settings.search_by_meaning = enabled,
-    })?;
+    commands::settings::change(app, |settings| choose(settings, feature, enabled))?;
+    let settings = app.state::<HistoryState>().lock().settings().clone();
+    let state = app.state::<AiState>();
+    for other in Feature::ALL {
+        let running = !matches!(state.phase(other), Phase::Off | Phase::Unavailable);
+        if other != feature && running && !is_on(&settings, other) {
+            deactivate(app, other)?;
+        }
+    }
     if enabled {
         activate(app, feature);
     } else {
@@ -146,11 +172,42 @@ pub(crate) fn set_enabled(app: &AppHandle, feature: Feature, enabled: bool) -> C
     Ok(())
 }
 
+fn choose(settings: &mut Settings, feature: Feature, enabled: bool) {
+    let assistant = |choice| {
+        if enabled {
+            choice
+        } else if settings.assistant == choice {
+            AssistantChoice::Off
+        } else {
+            settings.assistant
+        }
+    };
+    match feature {
+        Feature::ImageText => settings.read_image_text = enabled,
+        Feature::Meaning => settings.search_by_meaning = enabled,
+        Feature::Assistant => settings.assistant = assistant(AssistantChoice::Standard),
+        Feature::AssistantLight => settings.assistant = assistant(AssistantChoice::Light),
+    }
+}
+
 fn is_on(settings: &Settings, feature: Feature) -> bool {
     match feature {
         Feature::ImageText => settings.read_image_text,
         Feature::Meaning => settings.search_by_meaning,
+        Feature::Assistant => settings.assistant == AssistantChoice::Standard,
+        Feature::AssistantLight => settings.assistant == AssistantChoice::Light,
     }
+}
+
+/// Rewrites a text as the instruction says, with the running assistant.
+///
+/// # Errors
+/// Fails when no assistant is ready or it fails.
+pub(crate) fn assist(app: &AppHandle, instruction: &str, text: &str) -> CommandResult<String> {
+    let state = app.state::<AiState>();
+    let assistant = state.assistant();
+    let assistant = assistant.as_ref().ok_or(CommandError::AssistantNotReady)?;
+    Ok(assistant.rewrite(instruction, text)?)
 }
 
 /// Downloads what is missing and opens the models, on a thread of its own.
@@ -220,12 +277,11 @@ fn install_and_open(
         )
         .map_err(|error| error.to_string())?;
     set_phase(app, feature, Phase::Loading);
-    let runtime = runtime(&state)?;
     let path = |asset| state.store.path(&asset);
     match feature {
         Feature::ImageText => {
             let reader = ImageReader::open(
-                runtime,
+                runtime(&state)?,
                 &path(catalog::TEXT_DETECTOR),
                 &path(catalog::TEXT_RECOGNIZER),
                 &path(catalog::TEXT_DICTIONARY),
@@ -235,13 +291,29 @@ fn install_and_open(
         }
         Feature::Meaning => {
             let embedder = Embedder::open(
-                runtime,
+                runtime(&state)?,
                 &path(catalog::TEXT_ENCODER),
                 &path(catalog::IMAGE_ENCODER),
                 &path(catalog::TOKENIZER),
             )
             .map_err(|error| error.to_string())?;
             *state.embedder() = Some(embedder);
+        }
+        Feature::Assistant | Feature::AssistantLight => {
+            let (model, projector) = if feature == Feature::Assistant {
+                (catalog::ASSISTANT_MODEL, catalog::ASSISTANT_PROJECTOR)
+            } else {
+                (
+                    catalog::ASSISTANT_LIGHT_MODEL,
+                    catalog::ASSISTANT_LIGHT_PROJECTOR,
+                )
+            };
+            let server = catalog::LLAMA_SERVER
+                .map(|asset| state.store.path(&asset))
+                .ok_or("llama.cpp is not available for this computer")?;
+            let assistant = Assistant::start(&server, &path(model), &path(projector))
+                .map_err(|error| runtime_hint(&error.to_string()))?;
+            *state.assistant() = Some(assistant);
         }
     }
     Ok(())
@@ -259,8 +331,8 @@ fn runtime(state: &AiState) -> Result<&Runtime, String> {
     Ok(state.runtime.get_or_init(|| runtime))
 }
 
-/// Windows needs the Visual C++ runtime for ONNX Runtime; say so when the
-/// library will not load.
+/// Windows needs the Visual C++ runtime for ONNX Runtime and llama.cpp;
+/// say so when they will not start.
 fn runtime_hint(error: &str) -> String {
     if cfg!(target_os = "windows") {
         format!(
@@ -286,16 +358,24 @@ fn deactivate(app: &AppHandle, feature: Feature) -> CommandResult<()> {
     match feature {
         Feature::ImageText => *state.reader() = None,
         Feature::Meaning => *state.embedder() = None,
+        // Dropping the assistant stops its server.
+        Feature::Assistant | Feature::AssistantLight => *state.assistant() = None,
     }
+    let settings = app.state::<HistoryState>().lock().settings().clone();
     {
         let history_state = app.state::<HistoryState>();
         let mut history = history_state.lock();
         match feature {
             Feature::ImageText => history.forget_image_text()?,
             Feature::Meaning => history.forget_vectors()?,
+            // Descriptions stay while the other model takes over.
+            Feature::Assistant | Feature::AssistantLight => {
+                if settings.assistant == AssistantChoice::Off {
+                    history.forget_image_descriptions()?;
+                }
+            }
         }
     }
-    let settings = app.state::<HistoryState>().lock().settings().clone();
     let keep: Vec<_> = Feature::ALL
         .into_iter()
         .filter(|&other| other != feature && is_on(&settings, other))
@@ -316,4 +396,51 @@ fn set_phase(app: &AppHandle, feature: Feature, phase: Phase) {
     let state = app.state::<AiState>();
     state.phases().insert(feature, phase);
     events::ai_status_changed(app, &state.status());
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn chosen(start: AssistantChoice, feature: Feature, enabled: bool) -> AssistantChoice {
+        let mut settings = Settings {
+            assistant: start,
+            ..Settings::default()
+        };
+        choose(&mut settings, feature, enabled);
+        settings.assistant
+    }
+
+    #[test]
+    fn turning_on_one_assistant_model_replaces_the_other() {
+        assert_eq!(
+            chosen(AssistantChoice::Light, Feature::Assistant, true),
+            AssistantChoice::Standard
+        );
+        assert_eq!(
+            chosen(AssistantChoice::Standard, Feature::AssistantLight, true),
+            AssistantChoice::Light
+        );
+    }
+
+    #[test]
+    fn turning_off_the_other_model_keeps_the_one_that_is_on() {
+        assert_eq!(
+            chosen(AssistantChoice::Standard, Feature::AssistantLight, false),
+            AssistantChoice::Standard
+        );
+        assert_eq!(
+            chosen(AssistantChoice::Standard, Feature::Assistant, false),
+            AssistantChoice::Off
+        );
+    }
+
+    #[test]
+    fn each_feature_has_its_own_switch() {
+        let mut settings = Settings::default();
+        choose(&mut settings, Feature::Meaning, true);
+        assert!(is_on(&settings, Feature::Meaning));
+        assert!(!is_on(&settings, Feature::ImageText));
+        assert!(!is_on(&settings, Feature::Assistant));
+    }
 }

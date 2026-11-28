@@ -88,6 +88,9 @@
     <div class="content">
       {#if clip.kind === 'image'}
         <ImagePreview id={clip.id} />
+        {#if clip.imageDescription}
+          <p class="description">{clip.imageDescription}</p>
+        {/if}
       {:else if clip.kind === 'files'}
         <FilesPreview files={clip.files} />
       {:else if clip.kind === 'link'}
@@ -138,6 +141,13 @@
     display: flex;
     flex: 1;
     flex-direction: column;
+    gap: var(--space-2);
     min-height: 0;
+  }
+
+  .description {
+    margin: 0;
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
   }
 </style>

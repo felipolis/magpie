@@ -17,6 +17,7 @@ const SETTINGS: Settings = {
   checkForUpdates: true,
   readImageText: false,
   searchByMeaning: false,
+  assistant: 'off',
 };
 
 function view(settings: Settings, launchAtLogin = false): SettingsView {

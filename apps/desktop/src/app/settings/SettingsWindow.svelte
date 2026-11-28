@@ -5,7 +5,7 @@
   import GeneralSection from '$features/settings/GeneralSection.svelte';
   import HistorySection from '$features/settings/HistorySection.svelte';
   import PrivacySection from '$features/settings/PrivacySection.svelte';
-  import SmartSearchSection from '$features/settings/SmartSearchSection.svelte';
+  import LocalAiSection from '$features/settings/LocalAiSection.svelte';
   import { SettingsEditor } from '$features/settings/settings-editor.svelte';
   import { UpdateStatus } from '$features/updates/update-status.svelte';
   import { AiFeatures } from '$features/ai/ai-features.svelte';
@@ -82,7 +82,7 @@
   <GeneralSection {editor} />
   <HistorySection {editor} />
   <PrivacySection {editor} />
-  <SmartSearchSection {features} />
+  <LocalAiSection {features} />
   <AboutSection {editor} {updates} />
 </main>
 

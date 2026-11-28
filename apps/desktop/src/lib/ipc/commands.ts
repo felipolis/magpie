@@ -110,6 +110,11 @@ export function setAiFeature(feature: AiFeature, enabled: boolean): Promise<AiSt
   return invoke('set_ai_feature', { feature, enabled });
 }
 
+/** A text rewritten by the assistant as the instruction says. */
+export function assist(instruction: string, text: string): Promise<string> {
+  return invoke('assist', { instruction, text });
+}
+
 /** Clips related by meaning to a search, best first. */
 export function searchByMeaning(search: string, filter: ClipFilter): Promise<ClipSummary[]> {
   return invoke('search_by_meaning', { search, filter });

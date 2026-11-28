@@ -18,7 +18,7 @@ mod updates;
 mod widget;
 
 use magpie_core::History;
-use tauri::{App, Manager};
+use tauri::{App, Manager, RunEvent};
 use tauri_plugin_window_state::StateFlags;
 use tracing_subscriber::EnvFilter;
 
@@ -61,6 +61,7 @@ pub fn run() -> tauri::Result<()> {
             commands::ai::get_ai_status,
             commands::ai::set_ai_feature,
             commands::ai::search_by_meaning,
+            commands::ai::assist,
             commands::history::list_clips,
             commands::history::get_clip,
             commands::history::copy_clip,
@@ -86,7 +87,13 @@ pub fn run() -> tauri::Result<()> {
         ])
         .on_window_event(popup::on_window_event)
         .setup(|app| setup(app).map_err(Into::into))
-        .run(tauri::generate_context!())
+        .build(tauri::generate_context!())?
+        .run(|app, event| {
+            if let RunEvent::Exit = event {
+                ai::stop(app);
+            }
+        });
+    Ok(())
 }
 
 fn setup(app: &mut App) -> Result<(), error::SetupError> {

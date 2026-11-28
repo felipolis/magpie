@@ -96,6 +96,8 @@ export interface ClipDetail extends ClipSummary {
   files: FileEntry[];
   /** The text read from an image, once read, if it held any. */
   imageText: string | null;
+  /** What the assistant says an image shows, once described. */
+  imageDescription: string | null;
 }
 
 /** `magpie_core::PickAction` */
@@ -131,10 +133,15 @@ export interface Settings {
   readImageText: boolean;
   /** Whether clips can be found by what they mean. */
   searchByMeaning: boolean;
+  /** Which assistant model runs, if any. */
+  assistant: AssistantChoice;
 }
 
+/** `magpie_core::AssistantChoice` */
+export type AssistantChoice = 'off' | 'light' | 'standard';
+
 /** A local AI feature, as the Rust side names it. */
-export type AiFeature = 'imageText' | 'meaning';
+export type AiFeature = 'imageText' | 'meaning' | 'assistant' | 'assistantLight';
 
 /** Where a local AI feature stands. */
 export type AiPhase =

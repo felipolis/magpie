@@ -19,6 +19,7 @@
     copyClip,
     copyText,
     deleteClip,
+    assist,
     getAiStatus,
     getClip,
     getSettings,
@@ -334,6 +335,7 @@
           {conversions}
           {primaryAction}
           {alternateAction}
+          onassist={features.ready('assistant') || features.ready('assistantLight') ? assist : null}
           onsubmit={pickComposed}
           onclose={() => {
             compose = null;

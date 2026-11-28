@@ -14,6 +14,8 @@ use crate::error::CommandResult;
 pub(crate) enum AiFeature {
     ImageText,
     Meaning,
+    Assistant,
+    AssistantLight,
 }
 
 impl From<AiFeature> for Feature {
@@ -21,6 +23,8 @@ impl From<AiFeature> for Feature {
         match feature {
             AiFeature::ImageText => Self::ImageText,
             AiFeature::Meaning => Self::Meaning,
+            AiFeature::Assistant => Self::Assistant,
+            AiFeature::AssistantLight => Self::AssistantLight,
         }
     }
 }
@@ -37,8 +41,21 @@ pub(crate) async fn set_ai_feature(
     feature: AiFeature,
     enabled: bool,
 ) -> CommandResult<AiStatus> {
-    ai::set_enabled(&app, feature.into(), enabled)?;
-    Ok(app.state::<AiState>().status())
+    off_runtime(move || {
+        ai::set_enabled(&app, feature.into(), enabled)?;
+        Ok(app.state::<AiState>().status())
+    })
+    .await
+}
+
+/// A text rewritten by the assistant as the instruction says.
+#[tauri::command]
+pub(crate) async fn assist(
+    app: AppHandle,
+    instruction: String,
+    text: String,
+) -> CommandResult<String> {
+    off_runtime(move || ai::assist(&app, &instruction, &text)).await
 }
 
 /// Clips related by meaning to a search, best first.
@@ -48,5 +65,14 @@ pub(crate) async fn search_by_meaning(
     search: String,
     filter: ClipFilter,
 ) -> CommandResult<Vec<ClipSummary>> {
-    ai::search_by_meaning(&app, &search, filter)
+    off_runtime(move || ai::search_by_meaning(&app, &search, filter)).await
+}
+
+/// Runs model work on a blocking thread: inference takes a while, and the
+/// assistant's blocking HTTP client must never run, or be dropped, on the
+/// async runtime.
+async fn off_runtime<T: Send + 'static>(
+    work: impl FnOnce() -> CommandResult<T> + Send + 'static,
+) -> CommandResult<T> {
+    tauri::async_runtime::spawn_blocking(work).await?
 }
