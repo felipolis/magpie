@@ -37,9 +37,11 @@
 
 <section class="preview" aria-label="Preview">
   <header>
-    <span class="kind">
-      <kind.icon aria-hidden="true" />
-      {kind.label}
+    <span class="tags">
+      <span class="kind" data-kind={clip.kind}>
+        <kind.icon aria-hidden="true" />
+        {kind.label}
+      </span>
       {#if clip.hasFormatting}<span class="badge">Formatted</span>{/if}
       {#if clip.image}
         <span class="detail">{clip.image.width} × {clip.image.height}</span>
@@ -67,17 +69,20 @@
     </span>
   </header>
 
-  <div class="body">
-    {#if clip.kind === 'image'}
-      <ImagePreview id={clip.id} />
-    {:else if clip.kind === 'files'}
-      <FilesPreview files={clip.files} />
-    {:else if clip.kind === 'link'}
-      <LinkPreview url={clip.text ?? ''} />
-    {:else}
-      <TextPreview text={clip.text ?? ''} truncated={clip.textTruncated} html={clip.html} />
-    {/if}
-  </div>
+  <!-- Keyed by clip, so each newly selected clip plays the appear animation. -->
+  {#key clip.id}
+    <div class="body">
+      {#if clip.kind === 'image'}
+        <ImagePreview id={clip.id} />
+      {:else if clip.kind === 'files'}
+        <FilesPreview files={clip.files} />
+      {:else if clip.kind === 'link'}
+        <LinkPreview url={clip.text ?? ''} />
+      {:else}
+        <TextPreview text={clip.text ?? ''} truncated={clip.textTruncated} html={clip.html} />
+      {/if}
+    </div>
+  {/key}
 
   <footer>
     <Button
@@ -124,35 +129,47 @@
     gap: var(--space-3);
     height: 100%;
     padding: var(--space-4);
+    border: var(--border-width) solid var(--color-border);
+    border-radius: var(--radius-lg);
+    background: var(--color-surface);
+    box-shadow: var(--shadow-sm);
   }
 
   header {
     display: flex;
     flex-direction: column;
-    gap: var(--space-1);
+    gap: var(--space-1-5);
+  }
+
+  .tags {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    font-size: var(--text-sm);
   }
 
   .kind {
     --icon-size: var(--size-icon-sm);
-    display: flex;
+    display: inline-flex;
     align-items: center;
-    gap: var(--space-1-5);
-    color: var(--color-text-muted);
-    font-size: var(--text-sm);
+    gap: var(--space-1);
+    padding: var(--space-0-5) var(--space-2);
+    border-radius: var(--radius-full);
     font-weight: var(--weight-medium);
+    background: var(--kind-soft);
+    color: var(--kind-color);
   }
 
   .badge {
-    padding: 0 var(--space-1-5);
+    padding: var(--space-0-5) var(--space-2);
+    border: var(--border-width) solid var(--color-border);
     border-radius: var(--radius-full);
-    background: var(--color-accent-soft);
-    color: var(--color-accent);
+    color: var(--color-text-muted);
     font-size: var(--text-xs);
   }
 
   .detail {
     color: var(--color-text-subtle);
-    font-weight: var(--weight-regular);
   }
 
   .meta {
@@ -172,12 +189,22 @@
   .body {
     flex: 1;
     min-height: 0;
+    animation: appear var(--duration-normal) var(--ease-standard);
+  }
+
+  @keyframes appear {
+    from {
+      opacity: 0;
+      translate: 0 var(--motion-rise);
+    }
   }
 
   footer {
     display: flex;
     align-items: center;
     gap: var(--space-2);
+    padding-top: var(--space-3);
+    border-top: var(--border-width) solid var(--color-border);
   }
 
   .hint {

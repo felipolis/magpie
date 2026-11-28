@@ -15,6 +15,7 @@
   } from '$lib/ipc/commands';
   import { onHistoryChanged, onSettingsChanged } from '$lib/ipc/events';
   import { applyTheme, followSystemTheme } from '$lib/theme';
+  import BrandMark from '$lib/ui/BrandMark.svelte';
 
   const editor = new SettingsEditor({
     getSettings,
@@ -51,7 +52,13 @@
 </script>
 
 <main>
-  <h1>Settings</h1>
+  <header>
+    <BrandMark size="large" />
+    <div>
+      <h1>Settings</h1>
+      <p>Magpie keeps everything you copy, privately, on this computer.</p>
+    </div>
+  </header>
   {#if editor.error}
     <p class="error" role="alert">{editor.error}</p>
   {/if}
@@ -71,10 +78,34 @@
     overflow-y: auto;
   }
 
+  header {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+    padding-bottom: var(--space-5);
+  }
+
+  /* The same sheen line that sits under the popup's search. */
+  header::after {
+    content: '';
+    position: absolute;
+    inset-inline: 0;
+    bottom: 0;
+    height: var(--size-sheen-line);
+    background: var(--gradient-sheen-line);
+  }
+
   h1 {
     margin: 0;
     font-size: var(--text-xl);
     font-weight: var(--weight-semibold);
+    line-height: var(--leading-tight);
+  }
+
+  header p {
+    margin: var(--space-0-5) 0 0;
+    color: var(--color-text-muted);
   }
 
   .error {

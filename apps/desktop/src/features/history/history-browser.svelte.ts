@@ -24,6 +24,8 @@ export class HistoryBrowser {
   selectedId = $state<ClipId | null>(null);
   detail = $state<ClipDetail | null>(null);
   hasMore = $state(false);
+  /** Whether a list has arrived yet, so an empty one means an empty history. */
+  loaded = $state(false);
   error = $state<string | null>(null);
 
   readonly selected = $derived(this.clips.find((clip) => clip.id === this.selectedId) ?? null);
@@ -45,6 +47,7 @@ export class HistoryBrowser {
     }
     this.clips = clips;
     this.hasMore = clips.length === PAGE_SIZE;
+    this.loaded = true;
     const kept = clips.some((clip) => clip.id === this.selectedId);
     await this.select(kept ? this.selectedId : (clips[0]?.id ?? null));
   }

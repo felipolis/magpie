@@ -58,6 +58,7 @@
 
 <style>
   .row {
+    position: relative;
     display: flex;
     align-items: center;
     gap: var(--space-3);
@@ -74,6 +75,27 @@
   .selected,
   .selected:hover {
     background: var(--color-accent-soft);
+  }
+
+  /* The selected clip is marked with the sheen of the magpie's wing. */
+  .row::before {
+    content: '';
+    position: absolute;
+    inset-block: var(--space-3);
+    left: 0;
+    width: var(--size-selection-bar);
+    border-radius: var(--radius-full);
+    background: var(--gradient-sheen);
+    opacity: 0;
+    transition: opacity var(--duration-fast) var(--ease-standard);
+  }
+
+  .selected::before {
+    opacity: 1;
+  }
+
+  .selected .title {
+    font-weight: var(--weight-medium);
   }
 
   .text {

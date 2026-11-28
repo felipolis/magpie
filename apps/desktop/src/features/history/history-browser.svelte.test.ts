@@ -65,6 +65,16 @@ describe('HistoryBrowser', () => {
     expect(browser.detail?.text).toBe('clip 1');
   });
 
+  it('is loaded only once a list has arrived', async () => {
+    const browser = new HistoryBrowser(fakeApi([]));
+    expect(browser.loaded).toBe(false);
+
+    await browser.reload();
+
+    expect(browser.loaded).toBe(true);
+    expect(browser.clips).toEqual([]);
+  });
+
   it('keeps the selection across reloads while the clip is listed', async () => {
     const browser = new HistoryBrowser(fakeApi(ids(3)));
     await browser.reload();

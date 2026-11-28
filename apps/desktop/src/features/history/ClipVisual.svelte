@@ -9,7 +9,7 @@
   const kind = $derived(kindPresentation(clip.kind));
 </script>
 
-<span class="visual" class:image={clip.kind === 'image'}>
+<span class="visual" class:image={clip.kind === 'image'} data-kind={clip.kind}>
   {#if clip.kind === 'image'}
     <img src={clipThumbnailUrl(clip.id)} alt="" loading="lazy" decoding="async" />
   {:else}
@@ -27,12 +27,13 @@
     height: var(--size-clip-visual);
     overflow: hidden;
     border-radius: var(--radius-md);
-    background: var(--color-surface-sunken);
-    color: var(--color-text-muted);
+    background: var(--kind-soft);
+    color: var(--kind-color);
   }
 
   .image {
     background: var(--color-checker);
+    box-shadow: inset 0 0 0 var(--border-width) var(--color-border);
   }
 
   img {

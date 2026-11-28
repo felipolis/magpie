@@ -42,10 +42,22 @@
     flex: 1;
     align-items: center;
     gap: var(--space-2);
-    height: var(--size-control);
-    padding: 0 var(--space-2);
-    border-radius: var(--radius-md);
+    height: var(--size-search);
+    padding: 0 var(--space-3);
+    border: var(--border-width) solid var(--color-border);
+    border-radius: var(--radius-full);
+    background: var(--color-surface);
     color: var(--color-text-subtle);
+    box-shadow: var(--shadow-sm);
+    transition:
+      border-color var(--duration-fast) var(--ease-standard),
+      box-shadow var(--duration-fast) var(--ease-standard);
+  }
+
+  .search:focus-within {
+    border-color: var(--color-accent);
+    box-shadow: 0 0 0 var(--focus-ring-width) var(--color-accent-soft);
+    color: var(--color-accent);
   }
 
   input {

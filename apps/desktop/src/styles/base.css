@@ -64,3 +64,27 @@ button {
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+/*
+  Anything tagged with a clip kind gets that kind's colors as --kind-color
+  and --kind-soft, so every component tints kinds the same way.
+*/
+[data-kind='text'] {
+  --kind-color: var(--color-kind-text);
+  --kind-soft: var(--color-kind-text-soft);
+}
+
+[data-kind='link'] {
+  --kind-color: var(--color-kind-link);
+  --kind-soft: var(--color-kind-link-soft);
+}
+
+[data-kind='image'] {
+  --kind-color: var(--color-kind-image);
+  --kind-soft: var(--color-kind-image-soft);
+}
+
+[data-kind='files'] {
+  --kind-color: var(--color-kind-files);
+  --kind-soft: var(--color-kind-files-soft);
+}

@@ -23,6 +23,7 @@ export default defineConfig({
     alias: {
       $lib: fromRoot('./src/lib'),
       $features: fromRoot('./src/features'),
+      $assets: fromRoot('./src/assets'),
     },
   },
   // Keep Rust compiler errors visible in the terminal.

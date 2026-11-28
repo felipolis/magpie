@@ -3,6 +3,7 @@
   import { onMount } from 'svelte';
 
   import ClipList from '$features/history/ClipList.svelte';
+  import EmptyState from '$features/history/EmptyState.svelte';
   import FilterBar from '$features/history/FilterBar.svelte';
   import { HistoryBrowser } from '$features/history/history-browser.svelte';
   import KeyboardHints from '$features/history/KeyboardHints.svelte';
@@ -24,6 +25,7 @@
   import type { ClipId, Settings } from '$lib/ipc/types';
   import { hasPrimaryModifier, primaryModifierLabel } from '$lib/platform';
   import { applyTheme, followSystemTheme } from '$lib/theme';
+  import BrandMark from '$lib/ui/BrandMark.svelte';
   import Button from '$lib/ui/Button.svelte';
   import IconButton from '$lib/ui/IconButton.svelte';
 
@@ -145,6 +147,7 @@
 
 <main class="popup">
   <header>
+    <BrandMark />
     <SearchField
       bind:input={searchInput}
       value={browser.search}
@@ -187,44 +190,49 @@
     </div>
   {/if}
 
-  <div class="content">
-    <div class="list">
-      <ClipList
-        id={LIST_ID}
-        clips={browser.clips}
-        selectedId={browser.selectedId}
-        {narrowed}
-        {now}
-        {optionId}
-        onselect={(id) => {
-          void browser.select(id);
-        }}
-        oncopy={(id) => {
-          void browser.select(id).then(() => browser.copySelected(false));
-        }}
-        onendreached={() => {
-          void browser.loadMore();
-        }}
-      />
+  {#if browser.loaded && browser.clips.length === 0}
+    <div class="empty">
+      <EmptyState reason={narrowed ? 'search' : 'history'} />
     </div>
-    <div class="preview" class:filled={browser.detail !== null}>
-      {#if browser.detail}
-        <PreviewPane
-          clip={browser.detail}
+  {:else}
+    <div class="content">
+      <div class="list">
+        <ClipList
+          id={LIST_ID}
+          clips={browser.clips}
+          selectedId={browser.selectedId}
           {now}
-          oncopy={(plainText) => {
-            void browser.copySelected(plainText);
+          {optionId}
+          onselect={(id) => {
+            void browser.select(id);
           }}
-          ontogglepin={() => {
-            void browser.togglePinSelected();
+          oncopy={(id) => {
+            void browser.select(id).then(() => browser.copySelected(false));
           }}
-          ondelete={() => {
-            void browser.deleteSelected();
+          onendreached={() => {
+            void browser.loadMore();
           }}
         />
-      {/if}
+      </div>
+      <div class="preview">
+        {#if browser.detail}
+          <PreviewPane
+            clip={browser.detail}
+            {now}
+            oncopy={(plainText) => {
+              void browser.copySelected(plainText);
+            }}
+            ontogglepin={() => {
+              void browser.togglePinSelected();
+            }}
+            ondelete={() => {
+              void browser.deleteSelected();
+            }}
+          />
+        {/if}
+      </div>
     </div>
-  </div>
+  {/if}
 
   <footer>
     {#if browser.error}
@@ -247,13 +255,23 @@
   header {
     display: flex;
     align-items: center;
-    gap: var(--space-2);
-    padding: var(--space-3) var(--space-3) var(--space-2);
+    gap: var(--space-3);
+    padding: var(--space-3) var(--space-3) var(--space-2) var(--space-4);
   }
 
   .filters {
-    padding: 0 var(--space-4) var(--space-3);
-    border-bottom: var(--border-width) solid var(--color-border);
+    position: relative;
+    padding: var(--space-1) var(--space-4) var(--space-3);
+  }
+
+  /* The sheen of a magpie's wing, as the line between search and results. */
+  .filters::after {
+    content: '';
+    position: absolute;
+    inset-inline: 0;
+    bottom: 0;
+    height: var(--size-sheen-line);
+    background: var(--gradient-sheen-line);
   }
 
   .paused {
@@ -266,6 +284,11 @@
     font-size: var(--text-sm);
   }
 
+  .empty {
+    flex: 1;
+    min-height: 0;
+  }
+
   .content {
     display: grid;
     flex: 1;
@@ -275,15 +298,11 @@
 
   .list {
     min-height: 0;
-    border-right: var(--border-width) solid var(--color-border);
   }
 
   .preview {
     min-height: 0;
-  }
-
-  .filled {
-    background: var(--color-surface);
+    padding: var(--space-3) var(--space-3) var(--space-3) var(--space-1);
   }
 
   footer {

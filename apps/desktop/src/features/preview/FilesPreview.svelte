@@ -7,7 +7,7 @@
   let { files }: { files: FileEntry[] } = $props();
 </script>
 
-<ul class="files">
+<ul class="files" data-kind="files">
   {#each files as file (file.path)}
     <li class:missing={!file.exists}>
       {#if file.exists}
@@ -46,7 +46,7 @@
     padding: var(--space-2);
     border-radius: var(--radius-md);
     background: var(--color-surface-sunken);
-    color: var(--color-text-muted);
+    color: var(--kind-color);
   }
 
   .text {
@@ -58,6 +58,7 @@
 
   .name,
   .path {
+    color: var(--color-text-muted);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
