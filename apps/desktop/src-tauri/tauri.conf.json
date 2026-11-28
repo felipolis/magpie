@@ -40,6 +40,7 @@
   "bundle": {
     "active": true,
     "targets": "all",
+    "createUpdaterArtifacts": true,
     "category": "Productivity",
     "shortDescription": "A friendly, local clipboard history.",
     "longDescription": "Magpie keeps everything you copy (text, links, images and files) so you can find it again and paste it anywhere. It runs entirely on your computer.",
@@ -50,5 +51,11 @@
       "icons/icon.icns",
       "icons/icon.ico"
     ]
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDc1QTEzMzJGM0E2RDk3QjgKUldTNGwyMDZMek9oZFJvMTcrV3JCRlBNdElCbmNLUTRIQTNGMFFSbkpiZHNva3JiOGorVGhHWmIK",
+      "endpoints": ["https://github.com/felipolis/magpie/releases/latest/download/latest.json"]
+    }
   }
 }

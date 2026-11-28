@@ -1,7 +1,9 @@
 <script lang="ts">
   import X from '@lucide/svelte/icons/x';
 
+  import type { SecretHandling } from '$lib/ipc/types';
   import IconButton from '$lib/ui/IconButton.svelte';
+  import SegmentedControl from '$lib/ui/SegmentedControl.svelte';
   import Select from '$lib/ui/Select.svelte';
   import SettingRow from '$lib/ui/SettingRow.svelte';
   import SettingsSection from '$lib/ui/SettingsSection.svelte';
@@ -13,6 +15,14 @@
 
   /** The menu's first entry, which only prompts a choice. */
   const PROMPT = '';
+
+  function secretChoices(minutes: number): readonly { value: SecretHandling; label: string }[] {
+    return [
+      { value: 'forgetSoon', label: `Forget after ${String(minutes)} min` },
+      { value: 'dontSave', label: "Don't save" },
+      { value: 'keep', label: 'Keep' },
+    ];
+  }
 </script>
 
 {#if editor.view}
@@ -79,6 +89,19 @@
           </ul>
         {/if}
       {/snippet}
+    </SettingRow>
+    <SettingRow
+      label="Secrets you copy"
+      description="Passwords, API keys, tokens, card numbers and CPFs stay hidden in the history. Pinned ones are always kept."
+    >
+      <SegmentedControl
+        options={secretChoices(view.secretLifetimeMinutes)}
+        value={view.settings.secrets}
+        label="Secrets you copy"
+        onchange={(secrets) => {
+          void editor.update({ secrets });
+        }}
+      />
     </SettingRow>
     <SettingRow
       label="Password managers"

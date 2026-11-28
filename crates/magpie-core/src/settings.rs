@@ -36,6 +36,8 @@ pub struct Settings {
     pub show_widget: bool,
     /// What happens to passwords, keys, card numbers and other secrets.
     pub secrets: SecretHandling,
+    /// Whether Magpie looks for newer versions on its own.
+    pub check_for_updates: bool,
 }
 
 impl Default for Settings {
@@ -50,6 +52,7 @@ impl Default for Settings {
             pick_action: PickAction::Paste,
             show_widget: true,
             secrets: SecretHandling::ForgetSoon,
+            check_for_updates: true,
         }
     }
 }

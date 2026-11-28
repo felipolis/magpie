@@ -13,6 +13,8 @@ export interface HistoryApi {
   getClip(id: ClipId): Promise<ClipDetail>;
   copyClip(id: ClipId, plainText: boolean): Promise<void>;
   pasteClip(id: ClipId, plainText: boolean): Promise<void>;
+  copyText(text: string): Promise<void>;
+  pasteText(text: string): Promise<void>;
   setClipPinned(id: ClipId, pinned: boolean): Promise<void>;
   deleteClip(id: ClipId): Promise<void>;
 }
@@ -134,6 +136,13 @@ export class HistoryBrowser {
     }
     await this.#attempt(() =>
       action === 'paste' ? this.#api.pasteClip(id, plainText) : this.#api.copyClip(id, plainText),
+    );
+  }
+
+  /** Pastes or copies a text prepared in the compose panel. */
+  async pickText(action: PickAction, text: string): Promise<void> {
+    await this.#attempt(() =>
+      action === 'paste' ? this.#api.pasteText(text) : this.#api.copyText(text),
     );
   }
 

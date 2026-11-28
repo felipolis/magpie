@@ -6,14 +6,18 @@
   import HistorySection from '$features/settings/HistorySection.svelte';
   import PrivacySection from '$features/settings/PrivacySection.svelte';
   import { SettingsEditor } from '$features/settings/settings-editor.svelte';
+  import { UpdateStatus } from '$features/updates/update-status.svelte';
   import {
+    checkForUpdate,
     clearHistory,
     getSettings,
+    getUpdate,
+    installUpdate,
     listSources,
     setLaunchAtLogin,
     updateSettings,
   } from '$lib/ipc/commands';
-  import { onHistoryChanged, onSettingsChanged } from '$lib/ipc/events';
+  import { onHistoryChanged, onSettingsChanged, onUpdateAvailable } from '$lib/ipc/events';
   import { applyTheme, followSystemTheme } from '$lib/theme';
   import BrandMark from '$lib/ui/BrandMark.svelte';
 
@@ -24,6 +28,7 @@
     listSources,
     clearHistory,
   });
+  const updates = new UpdateStatus({ getUpdate, checkForUpdate, installUpdate, onUpdateAvailable });
 
   $effect(() => {
     if (editor.view) {
@@ -37,6 +42,7 @@
     const subscriptions = [
       onSettingsChanged(() => void editor.load()),
       onHistoryChanged(() => void editor.load()),
+      updates.watch(),
     ];
     void editor.load();
 
@@ -65,7 +71,7 @@
   <GeneralSection {editor} />
   <HistorySection {editor} />
   <PrivacySection {editor} />
-  <AboutSection />
+  <AboutSection {editor} {updates} />
 </main>
 
 <style>

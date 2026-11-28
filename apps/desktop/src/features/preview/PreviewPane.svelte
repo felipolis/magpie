@@ -11,13 +11,10 @@
   import { primaryModifierLabel } from '$lib/platform';
   import Button from '$lib/ui/Button.svelte';
   import IconButton from '$lib/ui/IconButton.svelte';
-  import { kindPresentation } from '$features/history/clip-kind';
+  import { clipLabel } from '$features/history/clip-kind';
   import { pickActionPresentation } from '$features/history/pick-action';
 
-  import FilesPreview from './FilesPreview.svelte';
-  import ImagePreview from './ImagePreview.svelte';
-  import LinkPreview from './LinkPreview.svelte';
-  import TextPreview from './TextPreview.svelte';
+  import ClipBody from './ClipBody.svelte';
 
   interface Props {
     clip: ClipDetail;
@@ -29,12 +26,27 @@
     onpick: (alternate: boolean, plainText: boolean) => void;
     ontogglepin: () => void;
     ondelete: () => void;
+    /** Opens the compose panel with a text to edit before pasting. */
+    oncompose: (text: string) => void;
+    /** Whether the user asked to see this clip, if it is a secret. */
+    revealed: boolean;
+    onreveal: () => void;
   }
 
-  let { clip, now, primaryAction, alternateAction, onpick, ontogglepin, ondelete }: Props =
-    $props();
+  let {
+    clip,
+    now,
+    primaryAction,
+    alternateAction,
+    onpick,
+    ontogglepin,
+    ondelete,
+    oncompose,
+    revealed,
+    onreveal,
+  }: Props = $props();
 
-  const kind = $derived(kindPresentation(clip.kind));
+  const kind = $derived(clipLabel(clip));
   const primary = $derived(pickActionPresentation(primaryAction));
   const alternate = $derived(alternateAction ? pickActionPresentation(alternateAction) : null);
   const timesCopied = $derived(
@@ -45,7 +57,7 @@
 <div class="preview">
   <header>
     <h2>Preview</h2>
-    <span class="kind" data-kind={clip.kind}>
+    <span class="kind" data-kind={kind.tint}>
       <kind.icon aria-hidden="true" />
       {kind.label}
     </span>
@@ -123,15 +135,7 @@
   <!-- Keyed by clip, so each newly selected clip plays the appear animation. -->
   {#key clip.id}
     <div class="body">
-      {#if clip.kind === 'image'}
-        <ImagePreview id={clip.id} />
-      {:else if clip.kind === 'files'}
-        <FilesPreview files={clip.files} />
-      {:else if clip.kind === 'link'}
-        <LinkPreview url={clip.text ?? ''} />
-      {:else}
-        <TextPreview text={clip.text ?? ''} truncated={clip.textTruncated} html={clip.html} />
-      {/if}
+      <ClipBody {clip} {now} {oncompose} {revealed} {onreveal} />
     </div>
   {/key}
 </div>

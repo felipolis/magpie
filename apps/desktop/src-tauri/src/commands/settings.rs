@@ -1,7 +1,8 @@
 use std::ops::RangeInclusive;
 
 use magpie_core::{
-    DEFAULT_SHORTCUT, HISTORY_LIMIT_RANGE, RETENTION_DAYS_RANGE, Settings, SourceSummary, Timestamp,
+    DEFAULT_SHORTCUT, HISTORY_LIMIT_RANGE, RETENTION_DAYS_RANGE, SECRET_LIFETIME_MINUTES, Settings,
+    SourceSummary, Timestamp,
 };
 use magpie_paste::Availability;
 use serde::Serialize;
@@ -25,6 +26,8 @@ pub(crate) struct SettingsView {
     limits: SettingsLimits,
     /// Why Magpie cannot paste into other applications here, if it cannot.
     paste_unavailable: Option<&'static str>,
+    /// How long secrets stay when they are forgotten soon.
+    secret_lifetime_minutes: u32,
 }
 
 #[derive(Debug, Serialize)]
@@ -147,5 +150,6 @@ fn view(app: &AppHandle) -> CommandResult<SettingsView> {
             Availability::Available => None,
             Availability::Unavailable(reason) => Some(reason),
         },
+        secret_lifetime_minutes: SECRET_LIFETIME_MINUTES,
     })
 }

@@ -88,3 +88,9 @@ button {
   --kind-color: var(--color-kind-files);
   --kind-soft: var(--color-kind-files-soft);
 }
+
+/* Secrets keep to the quietest colors. */
+[data-kind='secret'] {
+  --kind-color: var(--color-text-muted);
+  --kind-soft: var(--color-surface-sunken);
+}

@@ -34,15 +34,16 @@ describe('popupAction', () => {
     expect(press('7', { primaryModifier: true })).toBeNull();
   });
 
-  it('pins, deletes and opens settings with the primary modifier', () => {
+  it('pins, edits, deletes and opens settings with the primary modifier', () => {
     expect(press('p', { primaryModifier: true })).toEqual({ type: 'toggle-pin' });
+    expect(press('e', { primaryModifier: true })).toEqual({ type: 'edit' });
     expect(press('P', { primaryModifier: true, shiftKey: true })).toEqual({ type: 'toggle-pin' });
     expect(press('Backspace', { primaryModifier: true })).toEqual({ type: 'delete' });
     expect(press(',', { primaryModifier: true })).toEqual({ type: 'open-settings' });
   });
 
   it('leaves typing and text editing keys to the search field', () => {
-    for (const key of ['a', 'p', '1', 'Backspace', 'Delete', 'Home', 'End', ' ']) {
+    for (const key of ['a', 'e', 'p', '1', 'Backspace', 'Delete', 'Home', 'End', ' ']) {
       expect(press(key)).toBeNull();
     }
   });

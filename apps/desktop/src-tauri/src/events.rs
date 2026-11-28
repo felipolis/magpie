@@ -5,6 +5,7 @@ use magpie_core::Settings;
 use tauri::{AppHandle, Emitter};
 
 use crate::tray;
+use crate::updates::AvailableUpdate;
 
 /// The history changed: a copy was recorded, or clips were removed.
 const HISTORY_CHANGED: &str = "history-changed";
@@ -12,6 +13,8 @@ const HISTORY_CHANGED: &str = "history-changed";
 const SETTINGS_CHANGED: &str = "settings-changed";
 /// Something was copied and recorded; the widget reacts to it.
 const CLIP_RECORDED: &str = "clip-recorded";
+/// A newer version was found; the payload describes it.
+const UPDATE_AVAILABLE: &str = "update-available";
 /// The popup was just shown; its interface resets for a fresh search.
 pub(crate) const POPUP_SHOWN: &str = "popup-shown";
 
@@ -27,6 +30,14 @@ pub(crate) fn history_changed(app: &AppHandle) {
 pub(crate) fn settings_changed(app: &AppHandle, settings: &Settings) {
     if let Err(error) = app.emit(SETTINGS_CHANGED, settings) {
         tracing::warn!(%error, "could not announce a settings change");
+    }
+    tray::refresh(app);
+}
+
+/// Tells every window, and the tray menu, that a newer version is ready.
+pub(crate) fn update_available(app: &AppHandle, update: &AvailableUpdate) {
+    if let Err(error) = app.emit(UPDATE_AVAILABLE, update) {
+        tracing::warn!(%error, "could not announce a newer version");
     }
     tray::refresh(app);
 }

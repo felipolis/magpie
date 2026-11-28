@@ -18,6 +18,18 @@ pub(crate) enum CommandError {
 
     #[error(transparent)]
     Window(#[from] tauri::Error),
+
+    #[error("it could not be opened: {0}")]
+    Open(#[from] tauri_plugin_opener::Error),
+
+    #[error("only web pages, email and phone links can be opened, not {0}")]
+    NotOpenable(String),
+
+    #[error("the update failed: {0}")]
+    Update(#[from] tauri_plugin_updater::Error),
+
+    #[error("there is no newer version to install")]
+    NoUpdate,
 }
 
 impl Serialize for CommandError {

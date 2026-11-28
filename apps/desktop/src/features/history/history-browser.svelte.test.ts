@@ -17,6 +17,8 @@ function clip(id: ClipId, summary = `clip ${String(id)}`): ClipSummary {
     createdAt: 0,
     copiedAt: 0,
     copyCount: 1,
+    contentType: null,
+    sensitive: null,
     sizeBytes: summary.length,
   };
 }
@@ -42,6 +44,8 @@ function fakeApi(clips: ClipSummary[]) {
     }),
     copyClip: vi.fn(() => Promise.resolve()),
     pasteClip: vi.fn(() => Promise.resolve()),
+    copyText: vi.fn(() => Promise.resolve()),
+    pasteText: vi.fn(() => Promise.resolve()),
     setClipPinned: vi.fn(() => Promise.resolve()),
     deleteClip: vi.fn((id: ClipId) => {
       api.clips = api.clips.filter((candidate) => candidate.id !== id);
@@ -164,6 +168,17 @@ describe('HistoryBrowser', () => {
 
     expect(api.pasteClip).toHaveBeenCalledWith(1, false);
     expect(api.copyClip).toHaveBeenCalledWith(1, true);
+  });
+
+  it('pastes or copies a prepared text as asked', async () => {
+    const api = fakeApi(ids(1));
+    const browser = new HistoryBrowser(api);
+
+    await browser.pickText('paste', 'edited');
+    await browser.pickText('copy', 'converted');
+
+    expect(api.pasteText).toHaveBeenCalledWith('edited');
+    expect(api.copyText).toHaveBeenCalledWith('converted');
   });
 
   it('pins the selected clip', async () => {

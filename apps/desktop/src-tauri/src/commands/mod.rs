@@ -2,5 +2,7 @@
 //! in `src/lib/ipc/commands.ts`.
 
 pub(crate) mod history;
+pub(crate) mod open;
 pub(crate) mod settings;
+pub(crate) mod updates;
 pub(crate) mod windows;

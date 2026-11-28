@@ -13,6 +13,7 @@ mod shortcut;
 mod state;
 mod theme;
 mod tray;
+mod updates;
 mod widget;
 
 use magpie_core::History;
@@ -21,6 +22,7 @@ use tauri_plugin_window_state::StateFlags;
 use tracing_subscriber::EnvFilter;
 
 use crate::state::{ClipboardState, HistoryState, PasteState};
+use crate::updates::UpdateState;
 
 /// The history database, inside the app's data folder.
 const DATABASE_FILE: &str = "history.sqlite3";
@@ -48,6 +50,8 @@ pub fn run() -> tauri::Result<()> {
             },
         ))
         .plugin(tauri_plugin_autostart::Builder::new().build())
+        .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(shortcut::plugin())
         .plugin(window_state_plugin())
         .register_asynchronous_uri_scheme_protocol(assets::SCHEME, assets::handle)
@@ -56,13 +60,20 @@ pub fn run() -> tauri::Result<()> {
             commands::history::get_clip,
             commands::history::copy_clip,
             commands::history::paste_clip,
+            commands::history::copy_text,
+            commands::history::paste_text,
             commands::history::set_clip_pinned,
             commands::history::delete_clip,
             commands::history::clear_history,
+            commands::open::open_url,
+            commands::open::reveal_path,
             commands::settings::get_settings,
             commands::settings::update_settings,
             commands::settings::set_launch_at_login,
             commands::settings::list_sources,
+            commands::updates::get_update,
+            commands::updates::check_for_update,
+            commands::updates::install_update,
             commands::windows::hide_popup,
             commands::windows::open_settings,
             commands::windows::toggle_popup,
@@ -85,6 +96,7 @@ fn setup(app: &mut App) -> Result<(), error::SetupError> {
     app.manage(HistoryState::new(history));
     theme::apply(app.handle(), theme);
     app.manage(PasteState::default());
+    app.manage(UpdateState::default());
     app.manage(ClipboardState::new(capture::start(app.handle().clone())?));
 
     // Another application may own the shortcut; Magpie still runs, and the
@@ -95,6 +107,7 @@ fn setup(app: &mut App) -> Result<(), error::SetupError> {
     tray::create(app.handle())?;
     widget::sync(app.handle(), show_widget)?;
     retention::schedule(app.handle().clone());
+    updates::schedule(app.handle().clone());
     Ok(())
 }
 

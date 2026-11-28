@@ -2,6 +2,8 @@
   import Settings2 from '@lucide/svelte/icons/settings-2';
   import { onMount } from 'svelte';
 
+  import ComposePanel from '$features/compose/ComposePanel.svelte';
+  import { clipActions, type ConvertAction } from '$features/actions/actions';
   import ClipList from '$features/history/ClipList.svelte';
   import EmptyState from '$features/history/EmptyState.svelte';
   import FilterBar from '$features/history/FilterBar.svelte';
@@ -10,19 +12,31 @@
   import { type PopupAction, popupAction } from '$features/history/keyboard';
   import SearchField from '$features/history/SearchField.svelte';
   import PreviewPane from '$features/preview/PreviewPane.svelte';
+  import UpdateBanner from '$features/updates/UpdateBanner.svelte';
+  import { UpdateStatus } from '$features/updates/update-status.svelte';
   import {
     copyClip,
+    copyText,
     deleteClip,
     getClip,
     getSettings,
+    getUpdate,
+    checkForUpdate,
+    installUpdate,
     hidePopup,
     listClips,
     openSettings,
     pasteClip,
+    pasteText,
     setClipPinned,
     updateSettings,
   } from '$lib/ipc/commands';
-  import { onHistoryChanged, onPopupShown, onSettingsChanged } from '$lib/ipc/events';
+  import {
+    onHistoryChanged,
+    onPopupShown,
+    onSettingsChanged,
+    onUpdateAvailable,
+  } from '$lib/ipc/events';
   import type { ClipId, PickAction, Settings } from '$lib/ipc/types';
   import { hasPrimaryModifier, primaryModifierLabel } from '$lib/platform';
   import { applyTheme, followSystemTheme } from '$lib/theme';
@@ -36,15 +50,28 @@
     getClip,
     copyClip,
     pasteClip,
+    copyText,
+    pasteText,
     setClipPinned,
     deleteClip,
   });
+
+  const updates = new UpdateStatus({ getUpdate, checkForUpdate, installUpdate, onUpdateAvailable });
+
+  /** The compose panel, open over the preview of the clip it started from. */
+  interface Compose {
+    clipId: ClipId;
+    text: string;
+  }
 
   let settings = $state<Settings | null>(null);
   /** Whether this system lets Magpie paste into other applications. */
   let canPaste = $state(true);
   let now = $state(Date.now());
   let searchInput = $state<HTMLInputElement>();
+  let compose = $state<Compose | null>(null);
+  /** The secret the user asked to see. */
+  let revealedId = $state<ClipId | null>(null);
 
   const narrowed = $derived(browser.search.trim() !== '' || browser.filter !== 'all');
   /** What Enter does: the chosen action, or copy where pasting is impossible. */
@@ -52,6 +79,23 @@
   /** What Ctrl+Enter does, when there is a second action at all. */
   const alternateAction = $derived<PickAction | null>(
     canPaste ? (primaryAction === 'paste' ? 'copy' : 'paste') : null,
+  );
+
+  /** The compose panel and a shown secret belong to one clip. */
+  const composing = $derived(compose?.clipId === browser.selectedId ? compose : null);
+
+  // Choosing another clip closes the panel and hides the secret again.
+  $effect(() => {
+    const selected = browser.selectedId;
+    if (compose && compose.clipId !== selected) {
+      compose = null;
+    }
+    if (revealedId !== null && revealedId !== selected) {
+      revealedId = null;
+    }
+  });
+  const conversions = $derived<ConvertAction[]>(
+    browser.detail ? clipActions(browser.detail).filter((action) => action.kind === 'convert') : [],
   );
 
   function optionId(id: ClipId): string {
@@ -75,6 +119,27 @@
     void browser.pickSelected(action, plainText);
   }
 
+  function startComposing(text: string): void {
+    if (browser.selectedId !== null) {
+      compose = { clipId: browser.selectedId, text };
+    }
+  }
+
+  /** Ctrl+E edits the selected text; a secret only once it is shown. */
+  function editSelected(): void {
+    const clip = browser.detail;
+    const visible = clip?.sensitive === null || clip?.id === revealedId;
+    if (clip?.text != null && !clip.textTruncated && visible) {
+      startComposing(clip.text);
+    }
+  }
+
+  function pickComposed(text: string, alternate: boolean): void {
+    const action = alternate ? (alternateAction ?? primaryAction) : primaryAction;
+    compose = null;
+    void browser.pickText(action, text);
+  }
+
   function perform(action: PopupAction): void {
     switch (action.type) {
       case 'next':
@@ -94,6 +159,9 @@
         break;
       case 'toggle-pin':
         void browser.togglePinSelected();
+        break;
+      case 'edit':
+        editSelected();
         break;
       case 'delete':
         void browser.deleteSelected();
@@ -115,6 +183,10 @@
   }
 
   function handleKeydown(event: KeyboardEvent): void {
+    // Enter on a focused button presses it rather than picking the clip.
+    if (event.target instanceof HTMLButtonElement && event.key === 'Enter') {
+      return;
+    }
     const action = popupAction({
       key: event.key,
       shiftKey: event.shiftKey,
@@ -135,10 +207,13 @@
       }),
       onPopupShown(() => {
         now = Date.now();
+        compose = null;
+        revealedId = null;
         searchInput?.focus();
         void browser.reset();
       }),
       onSettingsChanged(useSettings),
+      updates.watch(),
     ];
     void getSettings().then((view) => {
       canPaste = view.pasteUnavailable === null;
@@ -192,6 +267,8 @@
     </div>
   {/if}
 
+  <UpdateBanner status={updates} />
+
   <div class="panels">
     <section class="panel history" aria-label="History">
       <SearchField
@@ -238,7 +315,18 @@
     </section>
 
     <section class="panel preview" aria-label="Preview">
-      {#if browser.detail}
+      {#if composing && browser.detail}
+        <ComposePanel
+          text={composing.text}
+          {conversions}
+          {primaryAction}
+          {alternateAction}
+          onsubmit={pickComposed}
+          onclose={() => {
+            compose = null;
+          }}
+        />
+      {:else if browser.detail}
         <PreviewPane
           clip={browser.detail}
           {now}
@@ -252,6 +340,11 @@
           }}
           ondelete={() => {
             void browser.deleteSelected();
+          }}
+          oncompose={startComposing}
+          revealed={browser.detail.id === revealedId}
+          onreveal={() => {
+            revealedId = browser.selectedId;
           }}
         />
       {:else}

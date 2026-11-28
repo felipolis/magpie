@@ -29,6 +29,7 @@
         ]
       : []),
     { keys: ['Shift', '↵'], label: 'Plain text' },
+    { keys: [primaryModifierLabel, 'E'], label: 'Edit' },
     { keys: [primaryModifierLabel, 'P'], label: 'Pin' },
     { keys: [primaryModifierLabel, '⌫'], label: 'Delete' },
     { keys: ['Esc'], label: 'Close' },

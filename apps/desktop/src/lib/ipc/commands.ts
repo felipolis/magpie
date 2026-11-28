@@ -5,6 +5,7 @@
 import { invoke } from '@tauri-apps/api/core';
 
 import type {
+  AvailableUpdate,
   ClipDetail,
   ClipId,
   ClipQuery,
@@ -33,6 +34,26 @@ export function copyClip(id: ClipId, plainText: boolean): Promise<void> {
  */
 export function pasteClip(id: ClipId, plainText: boolean): Promise<void> {
   return invoke('paste_clip', { id, plainText });
+}
+
+/** Puts a text prepared in the popup on the clipboard; the popup hides. */
+export function copyText(text: string): Promise<void> {
+  return invoke('copy_text', { text });
+}
+
+/** Puts a text prepared in the popup on the clipboard and pastes it. */
+export function pasteText(text: string): Promise<void> {
+  return invoke('paste_text', { text });
+}
+
+/** Opens a web page, an email or a phone call in its default app. */
+export function openUrl(url: string): Promise<void> {
+  return invoke('open_url', { url });
+}
+
+/** Shows a file or folder in the system's file manager. */
+export function revealPath(path: string): Promise<void> {
+  return invoke('reveal_path', { path });
 }
 
 export function setClipPinned(id: ClipId, pinned: boolean): Promise<void> {
@@ -75,6 +96,21 @@ export function openSettings(): Promise<void> {
 /** Opens the popup from the widget, or closes it when it is already open. */
 export function togglePopup(): Promise<void> {
   return invoke('toggle_popup');
+}
+
+/** The newer version found so far, if any. */
+export function getUpdate(): Promise<AvailableUpdate | null> {
+  return invoke('get_update');
+}
+
+/** Looks for a newer version now. */
+export function checkForUpdate(): Promise<AvailableUpdate | null> {
+  return invoke('check_for_update');
+}
+
+/** Installs the newer version and restarts Magpie into it. */
+export function installUpdate(): Promise<void> {
+  return invoke('install_update');
 }
 
 /** Shows the widget's menu at the pointer. */
