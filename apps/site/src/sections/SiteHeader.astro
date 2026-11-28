@@ -1,0 +1,113 @@
+---
+import { faGithub } from '@fortawesome/free-brands-svg-icons';
+import { Image } from 'astro:assets';
+
+import icon from '$brand/icon.png';
+
+import Icon from '../components/Icon.astro';
+import { NAME, REPOSITORY_URL } from '../site';
+
+/** Matches --size-brand-mark, so the generated image is sharp at that size. */
+const BRAND_MARK_WIDTH = 36;
+
+const LINKS = [
+  { href: '#try', label: 'Try it' },
+  { href: '#features', label: 'Features' },
+  { href: '#download', label: 'Download' },
+];
+---
+
+<header class="site-header">
+  <nav class="container bar" aria-label="Main">
+    <a class="brand" href="#top">
+      <Image src={icon} width={BRAND_MARK_WIDTH} densities={[1, 2]} alt="" />
+      <span>{NAME}</span>
+    </a>
+    <ul class="links">
+      {LINKS.map((link) => (
+        <li>
+          <a href={link.href}>{link.label}</a>
+        </li>
+      ))}
+    </ul>
+    <a class="github" href={REPOSITORY_URL}>
+      <Icon icon={faGithub} />
+      <span>GitHub</span>
+    </a>
+  </nav>
+</header>
+
+<style>
+  .site-header {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    border-bottom: var(--border-width) solid transparent;
+    background: color-mix(in srgb, var(--color-cream) 78%, transparent);
+    backdrop-filter: var(--blur-glass);
+  }
+
+  .bar {
+    display: flex;
+    align-items: center;
+    gap: var(--space-8);
+    height: var(--size-header);
+  }
+
+  .brand {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-3);
+    font-family: var(--font-display);
+    font-size: var(--text-xl);
+    font-variation-settings: var(--display-variation);
+    font-weight: var(--weight-semibold);
+    letter-spacing: var(--tracking-display);
+    text-decoration: none;
+  }
+
+  .brand img {
+    width: var(--size-brand-mark);
+    height: var(--size-brand-mark);
+    border-radius: var(--radius-sm);
+  }
+
+  .links {
+    display: flex;
+    gap: var(--space-6);
+    margin-left: auto;
+  }
+
+  .links a,
+  .github {
+    color: var(--color-ink-soft);
+    font-size: var(--text-sm);
+    font-weight: var(--weight-medium);
+    text-decoration: none;
+    transition: color var(--duration-fast) var(--ease-out);
+  }
+
+  .links a:hover,
+  .github:hover {
+    color: var(--color-ink);
+  }
+
+  .github {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-2) var(--space-4);
+    border: var(--border-width) solid var(--color-line-strong);
+    border-radius: var(--radius-full);
+  }
+
+  @media (width < 40rem) {
+    .links {
+      display: none;
+    }
+
+    .github {
+      margin-left: auto;
+    }
+  }
+</style>

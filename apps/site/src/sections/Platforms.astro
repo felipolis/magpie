@@ -1,0 +1,218 @@
+---
+import { faApple, faLinux, faWindows } from '@fortawesome/free-brands-svg-icons';
+import type { IconDefinition } from '@fortawesome/fontawesome-common-types';
+
+import DownloadButton from '../components/DownloadButton.astro';
+import Icon from '../components/Icon.astro';
+import type { Platform } from '@magpie/releases';
+import { LATEST_RELEASE_URL } from '../site';
+
+interface PlatformCard {
+  platform: Platform;
+  name: string;
+  icon: IconDefinition;
+  requirements: string;
+  /** What to expect the first time, since the installers are not signed yet. */
+  firstLaunch: string;
+}
+
+const PLATFORMS: readonly PlatformCard[] = [
+  {
+    platform: 'windows',
+    name: 'Windows',
+    icon: faWindows,
+    requirements: 'Windows 10 or 11, 64-bit',
+    firstLaunch:
+      'The installer is not signed yet, so Windows SmartScreen may warn you before it runs.',
+  },
+  {
+    platform: 'mac',
+    name: 'macOS',
+    icon: faApple,
+    requirements: 'One app for Apple silicon and Intel Macs',
+    firstLaunch:
+      'Not notarized yet: the first time, open System Settings › Privacy & Security and choose Open Anyway.',
+  },
+  {
+    platform: 'linux',
+    name: 'Linux',
+    icon: faLinux,
+    requirements: 'x86-64; X11 for pasting and the floating magpie',
+    firstLaunch: 'On Wayland, Magpie copies your pick and you paste it with Ctrl V.',
+  },
+];
+---
+
+<section class="platforms" id="download">
+  <div class="container">
+    <header class="intro">
+      <p class="eyebrow" data-reveal>
+        Download
+      </p>
+      <h2 data-reveal style="--reveal-order: 1">
+        Free, for every desk.
+      </h2>
+      <p class="lead" data-reveal style="--reveal-order: 2">
+        The latest release is <span data-latest-version>on GitHub</span>. Every link below always
+        points at it.
+      </p>
+      <div data-reveal style="--reveal-order: 3">
+        <DownloadButton />
+      </div>
+    </header>
+
+    <ul class="cards">
+      {PLATFORMS.map((card, index) => (
+        <li
+          class="card"
+          data-platform-card={card.platform}
+          data-reveal
+          style={{ '--reveal-order': index }}
+        >
+          <span class="platform-icon">
+            <Icon icon={card.icon} />
+          </span>
+          <h3>{card.name}</h3>
+          <p class="requirements">{card.requirements}</p>
+          <ul class="installers" data-installers={card.platform}>
+            <li>
+              <a href={LATEST_RELEASE_URL}>
+                <span>All downloads</span>
+                <span class="installer-details">GitHub</span>
+              </a>
+            </li>
+          </ul>
+          <p class="first-launch">{card.firstLaunch}</p>
+          <span class="current-badge">Your system</span>
+        </li>
+      ))}
+    </ul>
+  </div>
+</section>
+
+<style>
+  .platforms {
+    padding-block: var(--space-section);
+  }
+
+  .intro {
+    display: grid;
+    gap: var(--space-5);
+    justify-items: center;
+    max-width: var(--text-width-wide);
+    margin: 0 auto var(--space-12);
+    text-align: center;
+  }
+
+  h2 {
+    font-size: var(--text-3xl);
+  }
+
+  .lead {
+    color: var(--color-ink-soft);
+    font-size: var(--text-lg);
+  }
+
+  .cards {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-5);
+  }
+
+  .card {
+    position: relative;
+    display: grid;
+    grid-template-rows: auto auto auto 1fr auto;
+    gap: var(--space-3);
+    padding: var(--space-8);
+    border: var(--border-width) solid var(--color-line);
+    border-radius: var(--radius-xl);
+    background: var(--color-paper);
+    box-shadow: var(--shadow-card);
+  }
+
+  .card[data-current] {
+    border-color: var(--sheen-blue);
+    box-shadow:
+      0 0 0 1px var(--sheen-blue),
+      var(--shadow-float);
+  }
+
+  .platform-icon {
+    --icon-size: var(--size-icon-lg);
+
+    display: grid;
+    place-items: center;
+    width: var(--size-platform-icon);
+    height: var(--size-platform-icon);
+    border-radius: var(--radius-md);
+    background: var(--color-ink);
+    color: var(--color-paper);
+  }
+
+  h3 {
+    font-size: var(--text-2xl);
+  }
+
+  .requirements,
+  .first-launch {
+    color: var(--color-muted);
+    font-size: var(--text-sm);
+  }
+
+  .installers {
+    display: grid;
+    gap: var(--space-2);
+    align-content: start;
+    margin-block: var(--space-2);
+  }
+
+  .installers :global(a) {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    padding: var(--space-3) var(--space-4);
+    border: var(--border-width) solid var(--color-line);
+    border-radius: var(--radius-md);
+    font-weight: var(--weight-semibold);
+    text-decoration: none;
+    transition:
+      border-color var(--duration-fast) var(--ease-out),
+      background var(--duration-fast) var(--ease-out);
+  }
+
+  .installers :global(a:hover) {
+    border-color: var(--color-ink);
+    background: var(--color-cream);
+  }
+
+  .installers :global(.installer-details) {
+    color: var(--color-muted);
+    font-size: var(--text-xs);
+    font-weight: var(--weight-regular);
+  }
+
+  .current-badge {
+    position: absolute;
+    top: var(--space-6);
+    right: var(--space-6);
+    display: none;
+    padding: var(--space-1) var(--space-3);
+    border-radius: var(--radius-full);
+    background: var(--color-accent-soft);
+    color: var(--color-accent);
+    font-size: var(--text-xs);
+    font-weight: var(--weight-semibold);
+  }
+
+  [data-current] .current-badge {
+    display: block;
+  }
+
+  @media (width < 60rem) {
+    .cards {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+</style>

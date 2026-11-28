@@ -1,0 +1,184 @@
+---
+import { faMoon, faSun } from '@fortawesome/free-solid-svg-icons';
+import { Image } from 'astro:assets';
+
+import popupDark from '$media/popup-dark.png';
+import popupLight from '$media/popup-light.png';
+import settingsDark from '$media/settings-dark.png';
+import settingsLight from '$media/settings-light.png';
+
+import Icon from '../components/Icon.astro';
+
+const SHOTS = [
+  {
+    view: 'popup',
+    theme: 'light',
+    image: popupLight,
+    alt: "Magpie's history in the light theme, previewing a formatted checklist.",
+  },
+  {
+    view: 'popup',
+    theme: 'dark',
+    image: popupDark,
+    alt: "Magpie's history in the dark theme, previewing an image.",
+  },
+  {
+    view: 'settings',
+    theme: 'light',
+    image: settingsLight,
+    alt: "Magpie's settings in the light theme.",
+  },
+  {
+    view: 'settings',
+    theme: 'dark',
+    image: settingsDark,
+    alt: "Magpie's settings in the dark theme.",
+  },
+];
+const POPUP_WIDTHS = [720, 1080, 1440, 2084];
+const SETTINGS_WIDTHS = [480, 720, 1284];
+const POPUP_SIZES = '(width < 76rem) 92vw, 1100px';
+const SETTINGS_SIZES = '(width < 44rem) 92vw, 640px';
+---
+
+<section class="gallery">
+  <div class="container">
+    <header class="intro">
+      <p class="eyebrow" data-reveal>
+        See it
+      </p>
+      <h2 data-reveal style="--reveal-order: 1">
+        At home in light and dark.
+      </h2>
+    </header>
+
+    <div class="controls" data-reveal style="--reveal-order: 2">
+      <div class="toggle" role="group" aria-label="Window">
+        <button type="button" data-gallery-view="popup" aria-pressed="true">
+          History
+        </button>
+        <button type="button" data-gallery-view="settings" aria-pressed="false">
+          Settings
+        </button>
+      </div>
+      <div class="toggle" role="group" aria-label="Theme">
+        <button type="button" data-gallery-theme="light" aria-pressed="false">
+          <Icon icon={faSun} /> Light
+        </button>
+        <button type="button" data-gallery-theme="dark" aria-pressed="true">
+          <Icon icon={faMoon} /> Dark
+        </button>
+      </div>
+    </div>
+
+    <div class="stage" data-gallery data-view="popup" data-theme="dark" data-reveal>
+      {SHOTS.map((shot) => (
+        <Image
+          class="shot"
+          data-shot-view={shot.view}
+          data-shot-theme={shot.theme}
+          src={shot.image}
+          widths={shot.view === 'popup' ? POPUP_WIDTHS : SETTINGS_WIDTHS}
+          sizes={shot.view === 'popup' ? POPUP_SIZES : SETTINGS_SIZES}
+          alt={shot.alt}
+        />
+      ))}
+    </div>
+  </div>
+</section>
+
+<style>
+  /* Follows the features closely: their own padding already sets them apart. */
+  .gallery {
+    padding-block: var(--space-12) var(--space-section);
+    background: linear-gradient(var(--color-cream), var(--color-sand));
+  }
+
+  .intro {
+    display: grid;
+    gap: var(--space-4);
+    justify-items: center;
+    text-align: center;
+  }
+
+  h2 {
+    font-size: var(--text-3xl);
+  }
+
+  .controls {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: var(--space-3);
+    margin-block: var(--space-8) var(--space-10);
+  }
+
+  .toggle {
+    display: inline-flex;
+    padding: var(--space-1);
+    border: var(--border-width) solid var(--color-line);
+    border-radius: var(--radius-full);
+    background: var(--color-paper);
+  }
+
+  .toggle button {
+    --icon-size: var(--text-sm);
+
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-2) var(--space-5);
+    border: none;
+    border-radius: var(--radius-full);
+    background: none;
+    color: var(--color-muted);
+    font-size: var(--text-sm);
+    font-weight: var(--weight-semibold);
+    cursor: pointer;
+    transition:
+      background var(--duration-fast) var(--ease-out),
+      color var(--duration-fast) var(--ease-out);
+  }
+
+  .toggle button[aria-pressed='true'] {
+    background: var(--color-ink);
+    color: var(--color-paper);
+  }
+
+  /* Every shot sits in the same cell; only the chosen one shows. */
+  .stage {
+    display: grid;
+    place-items: center;
+  }
+
+  .shot {
+    grid-area: 1 / 1;
+    width: 100%;
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-window);
+    opacity: 0;
+    scale: 0.98;
+    transition:
+      opacity var(--duration-normal) var(--ease-out),
+      scale var(--duration-normal) var(--ease-out);
+    pointer-events: none;
+  }
+
+  .shot[data-shot-view='settings'] {
+    width: min(100%, var(--size-settings-shot));
+  }
+
+  [data-view='popup'][data-theme='light'] [data-shot-view='popup'][data-shot-theme='light'],
+  [data-view='popup'][data-theme='dark'] [data-shot-view='popup'][data-shot-theme='dark'],
+  [data-view='settings'][data-theme='light'] [data-shot-view='settings'][data-shot-theme='light'],
+  [data-view='settings'][data-theme='dark'] [data-shot-view='settings'][data-shot-theme='dark'] {
+    opacity: 1;
+    scale: 1;
+  }
+</style>
+
+<script>
+  import { runGallery } from '../scripts/gallery';
+
+  runGallery();
+</script>

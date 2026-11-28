@@ -12,7 +12,7 @@
   "scripts": {
     "dev": "pnpm --filter @magpie/desktop tauri dev",
     "build": "pnpm --filter @magpie/desktop tauri build",
-    "check": "pnpm --recursive run check",
+    "check": "pnpm --recursive run check && tsc --project tools/tsconfig.json",
     "test": "pnpm --recursive run test",
     "lint": "eslint .",
     "format": "prettier --write .",
@@ -27,6 +27,7 @@
     "globals": "^17.14.0",
     "jiti": "^2.7.0",
     "prettier": "catalog:",
+    "prettier-plugin-astro": "^1.1.2",
     "prettier-plugin-svelte": "^4.2.0",
     "svelte": "catalog:",
     "typescript": "catalog:",

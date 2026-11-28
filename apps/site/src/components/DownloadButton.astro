@@ -1,0 +1,137 @@
+---
+/**
+ * Downloads the latest installer for the visitor's system. Without
+ * JavaScript, or until GitHub answers, it opens the latest release page;
+ * `scripts/download.ts` then points it at the right file.
+ */
+import { faApple, faLinux, faWindows } from '@fortawesome/free-brands-svg-icons';
+import { faDownload } from '@fortawesome/free-solid-svg-icons';
+
+import { LATEST_RELEASE_URL } from '../site';
+
+import Icon from './Icon.astro';
+
+interface Props {
+  /** `ink` on light backgrounds, `paper` on dark ones. */
+  tone?: 'ink' | 'paper';
+}
+
+const { tone = 'ink' } = Astro.props;
+---
+
+<a class:list={['download', tone]} href={LATEST_RELEASE_URL} data-download>
+  <span class="platform-icon">
+    <span data-platform-icon="none">
+      <Icon icon={faDownload} />
+    </span>
+    <span data-platform-icon="windows" hidden>
+      <Icon icon={faWindows} />
+    </span>
+    <span data-platform-icon="mac" hidden>
+      <Icon icon={faApple} />
+    </span>
+    <span data-platform-icon="linux" hidden>
+      <Icon icon={faLinux} />
+    </span>
+  </span>
+  <span class="text">
+    <span class="label" data-download-label>
+      Download Magpie
+    </span>
+    <span class="detail" data-download-detail>
+      Free for Windows, macOS and Linux
+    </span>
+  </span>
+</a>
+
+<style>
+  .download {
+    --icon-size: var(--size-icon-lg);
+
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-3);
+    padding: var(--space-3) var(--space-6) var(--space-3) var(--space-4);
+    border-radius: var(--radius-full);
+    text-decoration: none;
+    transition:
+      transform var(--duration-fast) var(--ease-out),
+      box-shadow var(--duration-normal) var(--ease-out);
+  }
+
+  /* An iridescent rim that lights up on hover. */
+  .download::before {
+    content: '';
+    position: absolute;
+    inset: calc(-1 * var(--focus-ring-width));
+    z-index: -1;
+    border-radius: inherit;
+    background: var(--gradient-sheen);
+    background-size: 300% 100%;
+    opacity: 0;
+    transition: opacity var(--duration-normal) var(--ease-out);
+    animation: shimmer var(--duration-shimmer) linear infinite;
+  }
+
+  .download:hover {
+    transform: translateY(var(--lift-hover));
+    box-shadow: var(--shadow-float);
+  }
+
+  .download:hover::before {
+    opacity: 1;
+  }
+
+  .download:active {
+    transform: translateY(0);
+  }
+
+  .ink {
+    background: var(--color-ink);
+    color: var(--color-paper);
+  }
+
+  .paper {
+    background: var(--color-paper);
+    color: var(--color-ink);
+  }
+
+  .platform-icon {
+    display: grid;
+    place-items: center;
+    width: var(--size-control-sm);
+    height: var(--size-control-sm);
+    border-radius: var(--radius-full);
+    background: color-mix(in srgb, currentcolor 12%, transparent);
+  }
+
+  .platform-icon > span {
+    display: grid;
+  }
+
+  .platform-icon > [hidden] {
+    display: none;
+  }
+
+  .text {
+    display: grid;
+    line-height: var(--leading-snug);
+  }
+
+  .label {
+    font-size: var(--text-lg);
+    font-weight: var(--weight-semibold);
+  }
+
+  .detail {
+    font-size: var(--text-xs);
+    opacity: var(--opacity-secondary);
+  }
+</style>
+
+<script>
+  import { wireDownloads } from '../scripts/download';
+
+  void wireDownloads();
+</script>

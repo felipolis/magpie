@@ -1,0 +1,242 @@
+---
+import { faGithub } from '@fortawesome/free-brands-svg-icons';
+
+import noResults from '$brand/illustrations/no-results.png';
+
+import ClipCard from '../components/ClipCard.astro';
+import DownloadButton from '../components/DownloadButton.astro';
+import Icon from '../components/Icon.astro';
+import KeyCap from '../components/KeyCap.astro';
+import MagpieSprite from '../components/MagpieSprite.astro';
+import { REPOSITORY_URL } from '../site';
+
+/** Matches the stage's bird size at its widest. */
+const BIRD_WIDTH = 440;
+---
+
+<section class="hero" id="top">
+  <div class="container grid">
+    <div class="copy">
+      <p class="eyebrow" data-reveal>
+        Free and open source · Windows · macOS · Linux
+      </p>
+      <h1 data-reveal style="--reveal-order: 1">
+        Everything you copy, <em class="sheen-text">close at hand.</em>
+      </h1>
+      <p class="lead" data-reveal style="--reveal-order: 2">
+        Magpie keeps the text, links, images and files you copy. Find any of them in a keystroke and
+        paste it straight back into the app you were using. All of it stays on your computer.
+      </p>
+      <div class="actions" data-reveal style="--reveal-order: 3">
+        <DownloadButton />
+        <a class="source" href={REPOSITORY_URL}>
+          <Icon icon={faGithub} />
+          View the code
+        </a>
+      </div>
+      <p class="shortcut" data-reveal style="--reveal-order: 4">
+        Then press
+        <KeyCap mac="⌥">Alt</KeyCap>
+        <KeyCap mac="⇧">Shift</KeyCap>
+        <KeyCap>V</KeyCap>
+        in any app.
+      </p>
+    </div>
+
+    <div class="stage" data-hero-stage>
+      <div class="halo" aria-hidden="true"></div>
+      <ul class="clips" aria-label="Things Magpie has collected">
+        <li style="--x: 0%; --y: 2%; --delay: 0s">
+          <ClipCard kind="link" title="github.com/felipolis/magpie" meta="Link · just now" />
+        </li>
+        <li style="--x: 56%; --y: 0%; --delay: -1.6s">
+          <ClipCard kind="text" title="#1FA39A" meta="Text · 4 min ago" swatch="#1fa39a" />
+        </li>
+        <li style="--x: 3%; --y: 48%; --delay: -3.1s">
+          <ClipCard
+            kind="image"
+            title="Image · 360 × 360"
+            meta="Image · 12 min ago"
+            thumbnail={noResults}
+          />
+        </li>
+        <li style="--x: 0%; --y: 25%; --delay: -4.4s">
+          <ClipCard kind="text" title="Design review moved to Thursday" meta="Text · 1 hour ago" />
+        </li>
+        <li style="--x: 54%; --y: 86%; --delay: -5.7s">
+          <ClipCard kind="files" title="launch-notes.md + 2 files" meta="Files · yesterday" />
+        </li>
+      </ul>
+      <MagpieSprite class="bird" width={BIRD_WIDTH} interactive />
+    </div>
+  </div>
+</section>
+
+<style>
+  .hero {
+    padding-block: clamp(var(--space-10), 6vw, var(--space-24)) var(--space-section);
+  }
+
+  .grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+    align-items: center;
+    gap: var(--space-12);
+  }
+
+  .copy {
+    display: grid;
+    gap: var(--space-6);
+    justify-items: start;
+  }
+
+  h1 {
+    font-size: var(--text-hero);
+  }
+
+  h1 em {
+    font-style: italic;
+  }
+
+  .lead {
+    max-width: var(--text-width);
+    color: var(--color-ink-soft);
+    font-size: var(--text-xl);
+    line-height: var(--leading-snug);
+  }
+
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-4);
+  }
+
+  .source {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-3) var(--space-5);
+    border: var(--border-width) solid var(--color-line-strong);
+    border-radius: var(--radius-full);
+    font-weight: var(--weight-semibold);
+    text-decoration: none;
+    transition:
+      background var(--duration-fast) var(--ease-out),
+      border-color var(--duration-fast) var(--ease-out);
+  }
+
+  .source:hover {
+    border-color: var(--color-ink);
+    background: var(--color-paper);
+  }
+
+  .shortcut {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    color: var(--color-muted);
+    font-size: var(--text-sm);
+  }
+
+  /* The magpie among the things it collected. */
+  .stage {
+    position: relative;
+    aspect-ratio: 1;
+    width: 100%;
+    max-width: var(--size-stage);
+    justify-self: center;
+  }
+
+  .halo {
+    position: absolute;
+    inset: 12%;
+    border-radius: 50%;
+    background:
+      radial-gradient(circle at 35% 40%, var(--glow-teal), transparent 60%),
+      radial-gradient(circle at 70% 65%, var(--glow-violet), transparent 60%);
+    filter: var(--blur-glow);
+  }
+
+  /*
+    The magpie crosses the stage from its tail at the lower left to its head
+    at the upper right; the clips fill the space above its back and below
+    its beak, where it pecks.
+  */
+  .bird {
+    position: absolute;
+    bottom: 6%;
+    left: 10%;
+    width: 80%;
+  }
+
+  /* The clips sit in front of the bird: its tail swings behind them as it pecks. */
+  .clips li {
+    position: absolute;
+    z-index: 1;
+    top: var(--y);
+    left: var(--x);
+    width: 44%;
+    animation: drift var(--duration-drift) ease-in-out infinite;
+    animation-delay: var(--delay);
+    transition:
+      scale var(--duration-normal) var(--ease-spring),
+      filter var(--duration-normal) var(--ease-out);
+  }
+
+  .clips :global(.clip) {
+    box-shadow: var(--shadow-float);
+    transition: border-color var(--duration-normal) var(--ease-out);
+  }
+
+  /* The clip the magpie is pecking at right now. */
+  .clips li.picked {
+    z-index: 2;
+    scale: 1.06;
+  }
+
+  .clips li.picked :global(.clip) {
+    border-color: var(--sheen-teal);
+  }
+
+  @keyframes drift {
+    50% {
+      translate: 0 calc(-1 * var(--drift-distance));
+    }
+  }
+
+  @media (width < 60rem) {
+    .grid {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .stage {
+      max-width: var(--size-stage-narrow);
+    }
+  }
+
+  /* On a phone the stage keeps three clips, each wide enough to read. */
+  @media (width < 40rem) {
+    .clips li {
+      width: 46%;
+    }
+
+    .clips li:nth-child(3),
+    .clips li:nth-child(4) {
+      display: none;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .clips li {
+      animation: none;
+    }
+  }
+</style>
+
+<script>
+  import { animateCollection } from '../scripts/hero';
+
+  animateCollection();
+</script>

@@ -1,0 +1,313 @@
+---
+import { faMagnifyingGlass } from '@fortawesome/free-solid-svg-icons';
+
+import ClipCard from '../components/ClipCard.astro';
+import Icon from '../components/Icon.astro';
+import KeyCap from '../components/KeyCap.astro';
+import MagpieSprite from '../components/MagpieSprite.astro';
+import { TAGLINE } from '../site';
+
+/** Matches --size-window-bird. */
+const WINDOW_BIRD_WIDTH = 44;
+
+const SPECIMENS = [
+  'https://github.com/felipolis/magpie',
+  '#6A55C9',
+  'Magpies are among the few animals that recognise themselves in a mirror.',
+];
+---
+
+<section class="try" id="try">
+  <div class="container grid">
+    <div class="copy">
+      <p class="eyebrow" data-reveal>
+        Try it right here
+      </p>
+      <h2 data-reveal style="--reveal-order: 1">
+        Copy something. <em>Anything.</em>
+      </h2>
+      <p class="lead" data-reveal style="--reveal-order: 2">
+        Select any words on this page and press
+        <KeyCap mac="⌘">Ctrl</KeyCap>
+        <KeyCap>C</KeyCap>. This little Magpie collects them the way the real one does. Nothing
+        leaves your browser.
+      </p>
+      <div class="specimens" data-reveal style="--reveal-order: 3">
+        <p>Or hand it one of these:</p>
+        <ul>
+          {SPECIMENS.map((text) => (
+            <li>
+              <button type="button" data-specimen={text}>
+                {text}
+              </button>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </div>
+
+    <div class="window" data-playground data-reveal style="--reveal-order: 2">
+      <div class="titlebar">
+        <MagpieSprite class="window-bird" width={WINDOW_BIRD_WIDTH} />
+        <span class="title">Magpie</span>
+        <span class="count" data-playground-count aria-live="polite">
+          3 clips
+        </span>
+      </div>
+      <label class="search">
+        <Icon icon={faMagnifyingGlass} />
+        <span class="visually-hidden">Search the clips</span>
+        <input type="search" placeholder="Search clips" autocomplete="off" data-playground-search />
+      </label>
+      <ol class="list" data-playground-list>
+        <li>
+          <button type="button" class="row" data-text={TAGLINE}>
+            <ClipCard kind="text" title={TAGLINE} meta="Text · this page" />
+          </button>
+        </li>
+        <li>
+          <button type="button" class="row" data-text="https://v2.tauri.app">
+            <ClipCard kind="link" title="https://v2.tauri.app" meta="Link · earlier" />
+          </button>
+        </li>
+        <li>
+          <button type="button" class="row" data-text="#1FA39A">
+            <ClipCard kind="text" title="#1FA39A" meta="Text · earlier" swatch="#1fa39a" />
+          </button>
+        </li>
+      </ol>
+      <p class="empty" data-playground-empty hidden>
+        Nothing matches. Try other words.
+      </p>
+      <p class="hint">Click a clip to copy it back.</p>
+    </div>
+  </div>
+
+  <template data-clip-template="text">
+    <li>
+      <button type="button" class="row">
+        <ClipCard kind="text" title="" meta="Text · just now" />
+      </button>
+    </li>
+  </template>
+  <template data-clip-template="link">
+    <li>
+      <button type="button" class="row">
+        <ClipCard kind="link" title="" meta="Link · just now" />
+      </button>
+    </li>
+  </template>
+  <template data-clip-template="color">
+    <li>
+      <button type="button" class="row">
+        <ClipCard kind="text" title="" meta="Colour · just now" swatch="var(--clip-color)" />
+      </button>
+    </li>
+  </template>
+</section>
+
+<style>
+  .try {
+    padding-block: var(--space-section);
+    background:
+      radial-gradient(60rem 30rem at 85% 20%, var(--glow-teal), transparent 70%),
+      radial-gradient(50rem 30rem at 10% 90%, var(--glow-violet), transparent 70%),
+      var(--color-night);
+    color: var(--color-on-night);
+  }
+
+  .grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: center;
+    gap: var(--space-16);
+  }
+
+  .copy {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-6);
+  }
+
+  .eyebrow {
+    color: var(--color-on-night-muted);
+  }
+
+  h2 {
+    font-size: var(--text-3xl);
+  }
+
+  h2 em {
+    font-style: italic;
+    color: var(--sheen-teal);
+  }
+
+  .lead {
+    --key-background: var(--color-night-raised);
+    --key-border: var(--color-night-line);
+    --key-color: var(--color-on-night);
+
+    max-width: var(--text-width);
+    color: var(--color-on-night-muted);
+    font-size: var(--text-lg);
+  }
+
+  .specimens {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-3);
+    color: var(--color-on-night-muted);
+    font-size: var(--text-sm);
+  }
+
+  .specimens ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+
+  /* Long samples shorten with an ellipsis instead of widening the page. */
+  .specimens li {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .specimens button {
+    max-width: 100%;
+    padding: var(--space-2) var(--space-4);
+    overflow: hidden;
+    border: var(--border-width) solid var(--color-night-line);
+    border-radius: var(--radius-full);
+    background: var(--color-night-raised);
+    color: var(--color-on-night);
+    font-size: var(--text-sm);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: border-color var(--duration-fast) var(--ease-out);
+  }
+
+  .specimens button:hover {
+    border-color: var(--sheen-teal);
+  }
+
+  /* A miniature of the app's popup, in its light theme. */
+  .window {
+    display: grid;
+    gap: var(--space-3);
+    padding: var(--space-4);
+    border-radius: var(--radius-lg);
+    background: var(--color-cream);
+    color: var(--color-ink);
+    box-shadow: var(--shadow-window);
+  }
+
+  .titlebar {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
+  .titlebar :global(.window-bird) {
+    width: var(--size-window-bird);
+    margin-block: calc(-1 * var(--space-2));
+  }
+
+  .title {
+    font-family: var(--font-display);
+    font-size: var(--text-lg);
+    font-variation-settings: var(--display-variation);
+    font-weight: var(--weight-semibold);
+  }
+
+  .count {
+    margin-left: auto;
+    color: var(--color-muted);
+    font-size: var(--text-xs);
+  }
+
+  .search {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-2) var(--space-3);
+    border: var(--border-width) solid var(--color-line);
+    border-radius: var(--radius-md);
+    background: var(--color-sand);
+    color: var(--color-muted);
+  }
+
+  .search:focus-within {
+    border-color: var(--color-accent);
+  }
+
+  .search input {
+    flex: 1;
+    min-width: 0;
+    border: none;
+    background: none;
+    outline: none;
+  }
+
+  .list {
+    display: grid;
+    gap: var(--space-2);
+  }
+
+  .row {
+    display: block;
+    width: 100%;
+    padding: 0;
+    border: none;
+    border-radius: var(--radius-md);
+    background: none;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .row :global(.clip) {
+    transition:
+      border-color var(--duration-fast) var(--ease-out),
+      background var(--duration-fast) var(--ease-out);
+  }
+
+  .row:hover :global(.clip) {
+    border-color: var(--color-accent);
+  }
+
+  .row.copied :global(.clip) {
+    border-color: var(--sheen-teal);
+    background: var(--color-kind-image-soft);
+  }
+
+  /* A clip just collected drops in at the top. */
+  .list :global(li.arriving) {
+    animation: arrive var(--duration-slow) var(--ease-spring);
+  }
+
+  @keyframes arrive {
+    from {
+      opacity: 0;
+      transform: translateY(calc(-1 * var(--space-3))) scale(0.96);
+    }
+  }
+
+  .empty,
+  .hint {
+    color: var(--color-muted);
+    font-size: var(--text-xs);
+    text-align: center;
+  }
+
+  @media (width < 60rem) {
+    .grid {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+</style>
+
+<script>
+  import { runPlayground } from '../scripts/playground';
+
+  runPlayground();
+</script>

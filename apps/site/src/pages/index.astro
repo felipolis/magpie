@@ -1,12 +1,30 @@
-<!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Magpie</title>
-    <meta name="description" content="A friendly, local clipboard history for Windows, macOS and Linux." />
-  </head>
-  <body>
-    <h1>Magpie</h1>
-  </body>
-</html>
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import CopyPlayground from '../sections/CopyPlayground.astro';
+import Features from '../sections/Features.astro';
+import Gallery from '../sections/Gallery.astro';
+import Hero from '../sections/Hero.astro';
+import OpenSource from '../sections/OpenSource.astro';
+import Platforms from '../sections/Platforms.astro';
+import SiteFooter from '../sections/SiteFooter.astro';
+import SiteHeader from '../sections/SiteHeader.astro';
+---
+
+<BaseLayout>
+  <SiteHeader />
+  <main>
+    <Hero />
+    <CopyPlayground />
+    <Features />
+    <Gallery />
+    <Platforms />
+    <OpenSource />
+  </main>
+  <SiteFooter />
+</BaseLayout>
+
+<script>
+  import { revealOnScroll } from '../scripts/reveal';
+
+  revealOnScroll();
+</script>

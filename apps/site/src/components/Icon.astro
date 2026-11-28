@@ -1,0 +1,39 @@
+---
+/**
+ * A Font Awesome icon, drawn as inline SVG at build time: no script and no
+ * stylesheet reach the visitor. It takes the colour of the text around it.
+ */
+import type { IconDefinition } from '@fortawesome/fontawesome-common-types';
+
+interface Props {
+  icon: IconDefinition;
+  /** Read by screen readers; leave it out when text beside it says the same. */
+  label?: string;
+  class?: string;
+}
+
+const { icon, label, class: className } = Astro.props;
+const [width, height, , , path] = icon.icon;
+const paths = Array.isArray(path) ? path : [path];
+---
+
+<svg
+  class:list={['icon', className]}
+  viewBox={`0 0 ${String(width)} ${String(height)}`}
+  role={label ? 'img' : undefined}
+  aria-label={label}
+  aria-hidden={label ? undefined : 'true'}
+  focusable="false"
+>
+  {paths.map((d) => (
+    <path d={d} fill="currentColor" />
+  ))}
+</svg>
+
+<style>
+  .icon {
+    flex: none;
+    width: var(--icon-size, var(--size-icon));
+    height: var(--icon-size, var(--size-icon));
+  }
+</style>

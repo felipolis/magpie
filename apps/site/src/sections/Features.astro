@@ -1,0 +1,439 @@
+---
+import {
+  faCircleCheck,
+  faFileLines,
+  faFont,
+  faImage,
+  faLink,
+  faLock,
+  faMagnifyingGlass,
+  faThumbtack,
+} from '@fortawesome/free-solid-svg-icons';
+import ClipCard from '../components/ClipCard.astro';
+import Icon from '../components/Icon.astro';
+import KeyCap from '../components/KeyCap.astro';
+import MagpieSprite from '../components/MagpieSprite.astro';
+
+const KINDS = [
+  { kind: 'text', icon: faFont, label: 'Plain and formatted text' },
+  { kind: 'link', icon: faLink, label: 'Links' },
+  { kind: 'image', icon: faImage, label: 'Images' },
+  { kind: 'files', icon: faFileLines, label: 'Files' },
+];
+
+const PRIVACY = [
+  'No account, no cloud, no tracking',
+  'Copies password managers mark as private are never saved',
+  'Pause it, or ignore any app',
+];
+
+/** Matches the bird's size on the little desk. */
+const DESK_BIRD_WIDTH = 200;
+---
+
+<section class="features" id="features">
+  <div class="container">
+    <header class="intro">
+      <p class="eyebrow" data-reveal>
+        What it does
+      </p>
+      <h2 data-reveal style="--reveal-order: 1">
+        A bird that remembers, so you don't have to.
+      </h2>
+    </header>
+
+    <div class="cabinet">
+      <article class="card paste" data-reveal>
+        <h3>Paste in one keystroke</h3>
+        <p>
+          Open Magpie over any app, pick a clip and press Enter: it lands right where you were
+          typing. Need it on the clipboard instead? Add Ctrl.
+        </p>
+        <div class="sequence" aria-hidden="true">
+          <KeyCap mac="⌥">Alt</KeyCap>
+          <KeyCap mac="⇧">Shift</KeyCap>
+          <KeyCap>V</KeyCap>
+          <span class="then">then</span>
+          <KeyCap>↵</KeyCap>
+          <span class="done">
+            <Icon icon={faCircleCheck} /> Pasted
+          </span>
+        </div>
+      </article>
+
+      <article class="card widget" data-reveal style="--reveal-order: 1">
+        <h3>A magpie on your screen</h3>
+        <p>
+          An optional bird that floats above your windows, blinks, tilts its head and pecks whenever
+          you copy. Click it to open your history without leaving your app.
+        </p>
+        <div class="desk">
+          <MagpieSprite class="desk-bird" width={DESK_BIRD_WIDTH} interactive />
+          <span class="desk-hint">Go on, click it.</span>
+        </div>
+      </article>
+
+      <article class="card search" data-reveal style="--reveal-order: 2">
+        <h3>Find it in a keystroke</h3>
+        <p>Search any part of a word, the app it came from, or filter by kind.</p>
+        <div class="search-demo" aria-hidden="true">
+          <span class="field">
+            <Icon icon={faMagnifyingGlass} />
+            <span class="typed">release</span>
+          </span>
+          <ClipCard kind="text" title="Write the release notes" meta="Text · Notion · 12 min ago" />
+        </div>
+      </article>
+
+      <article class="card kinds" data-reveal>
+        <h3>Everything you copy</h3>
+        <ul>
+          {KINDS.map((item) => (
+            <li data-kind={item.kind}>
+              <Icon icon={item.icon} />
+              {item.label}
+            </li>
+          ))}
+        </ul>
+      </article>
+
+      <article class="card private" data-reveal style="--reveal-order: 1">
+        <span class="badge">
+          <Icon icon={faLock} />
+        </span>
+        <h3>It stays on your computer</h3>
+        <p>Your history is a small SQLite file on your disk. Nothing is sent anywhere.</p>
+        <ul>
+          {PRIVACY.map((line) => (
+            <li>{line}</li>
+          ))}
+        </ul>
+      </article>
+
+      <article class="card pins" data-reveal style="--reveal-order: 2">
+        <span class="badge">
+          <Icon icon={faThumbtack} />
+        </span>
+        <h3>Keep what matters</h3>
+        <p>
+          Pinned clips stay forever. Everything else follows the limits you set: how many clips, how
+          many days.
+        </p>
+        <ClipCard
+          class="pinned"
+          kind="text"
+          title="Thanks for reaching out! I'm away until Monday."
+          meta="Text · Notepad · pinned"
+        >
+          <span class="pin">
+            <Icon icon={faThumbtack} label="Pinned" />
+          </span>
+        </ClipCard>
+      </article>
+    </div>
+  </div>
+</section>
+
+<style>
+  .features {
+    padding-block: var(--space-section);
+  }
+
+  .intro {
+    display: grid;
+    gap: var(--space-4);
+    max-width: var(--text-width-wide);
+    margin-bottom: var(--space-12);
+  }
+
+  h2 {
+    font-size: var(--text-3xl);
+  }
+
+  .cabinet {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: var(--space-5);
+  }
+
+  .card {
+    display: grid;
+    align-content: start;
+    gap: var(--space-3);
+    padding: var(--space-8);
+    border: var(--border-width) solid var(--color-line);
+    border-radius: var(--radius-xl);
+    background: var(--color-paper);
+    box-shadow: var(--shadow-card);
+  }
+
+  .card h3 {
+    font-size: var(--text-2xl);
+  }
+
+  .card p {
+    color: var(--color-ink-soft);
+  }
+
+  .paste {
+    grid-column: span 4;
+    background: var(--color-ink);
+    color: var(--color-on-night);
+    border-color: transparent;
+  }
+
+  .paste p {
+    max-width: var(--text-width);
+    color: var(--color-on-night-muted);
+  }
+
+  .widget {
+    grid-column: span 2;
+    grid-row: span 2;
+  }
+
+  .search,
+  .kinds {
+    grid-column: span 2;
+  }
+
+  .private,
+  .pins {
+    grid-column: span 3;
+  }
+
+  /* The shortcut, played key by key. */
+  .sequence {
+    --key-background: var(--color-night-raised);
+    --key-border: var(--color-night-line);
+    --key-color: var(--color-on-night);
+
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    margin-top: var(--space-4);
+    font-size: var(--text-xl);
+  }
+
+  .sequence :global(.key) {
+    animation: press var(--duration-sequence) var(--ease-out) infinite;
+  }
+
+  .sequence :global(.key:nth-of-type(2)) {
+    animation-delay: var(--sequence-stagger);
+  }
+
+  .sequence :global(.key:nth-of-type(3)) {
+    animation-delay: calc(2 * var(--sequence-stagger));
+  }
+
+  .sequence :global(.key:nth-of-type(4)) {
+    /* Enter comes a beat after the shortcut. */
+    animation-delay: calc(0.35 * var(--duration-sequence));
+  }
+
+  .then {
+    color: var(--color-on-night-muted);
+    font-size: var(--text-sm);
+  }
+
+  .done {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    color: var(--sheen-teal);
+    font-size: var(--text-sm);
+    font-weight: var(--weight-semibold);
+    animation: confirm var(--duration-sequence) var(--ease-out) infinite;
+  }
+
+  @keyframes press {
+    0%,
+    100% {
+      transform: none;
+      border-bottom-width: var(--size-key-depth);
+    }
+
+    6% {
+      transform: translateY(calc(var(--size-key-depth) - var(--size-key-depth-pressed)));
+      border-bottom-width: var(--size-key-depth-pressed);
+      border-color: var(--sheen-teal);
+    }
+
+    14% {
+      transform: none;
+      border-bottom-width: var(--size-key-depth);
+    }
+  }
+
+  @keyframes confirm {
+    0%,
+    40% {
+      opacity: 0;
+      translate: calc(-1 * var(--space-2)) 0;
+    }
+
+    48%,
+    90% {
+      opacity: 1;
+      translate: 0 0;
+    }
+
+    100% {
+      opacity: 0;
+    }
+  }
+
+  /* A corner of a desktop, where the magpie waits. */
+  .desk {
+    position: relative;
+    display: grid;
+    justify-items: end;
+    align-content: end;
+    min-height: var(--size-desk);
+    margin-top: auto;
+    padding: var(--space-4);
+    border-radius: var(--radius-lg);
+    background:
+      radial-gradient(circle at 70% 70%, var(--glow-teal), transparent 60%),
+      linear-gradient(160deg, var(--color-sand), var(--color-cream));
+  }
+
+  .desk :global(.desk-bird) {
+    width: var(--size-desk-bird);
+  }
+
+  .desk-hint {
+    position: absolute;
+    top: var(--space-4);
+    left: var(--space-4);
+    color: var(--color-muted);
+    font-size: var(--text-xs);
+    font-style: italic;
+  }
+
+  .pinned {
+    margin-top: var(--space-3);
+  }
+
+  .pin {
+    margin-left: auto;
+    color: var(--color-accent);
+  }
+
+  .search-demo {
+    display: grid;
+    gap: var(--space-3);
+    margin-top: var(--space-2);
+  }
+
+  .field {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-3);
+    border: var(--border-width) solid var(--color-accent);
+    border-radius: var(--radius-md);
+    background: var(--color-cream);
+    color: var(--color-muted);
+  }
+
+  .typed {
+    color: var(--color-ink);
+    border-right: var(--size-caret) solid var(--color-accent);
+    padding-right: var(--size-caret);
+    animation: caret var(--duration-caret) steps(1) infinite;
+  }
+
+  @keyframes caret {
+    50% {
+      border-color: transparent;
+    }
+  }
+
+  .kinds ul {
+    display: grid;
+    gap: var(--space-2);
+  }
+
+  .kinds li {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    padding: var(--space-3) var(--space-4);
+    border-radius: var(--radius-md);
+    background: var(--kind-soft);
+    color: var(--kind-color);
+    font-weight: var(--weight-semibold);
+  }
+
+  .badge {
+    --icon-size: var(--size-icon-lg);
+
+    display: grid;
+    place-items: center;
+    width: var(--size-control);
+    height: var(--size-control);
+    border-radius: var(--radius-md);
+    background: var(--gradient-sheen);
+    color: var(--color-paper);
+  }
+
+  .private ul {
+    display: grid;
+    gap: var(--space-2);
+    margin-top: var(--space-2);
+  }
+
+  .private li {
+    padding-left: var(--space-6);
+    background: linear-gradient(var(--sheen-teal), var(--sheen-teal)) left 0.65em / 0.5rem 2px
+      no-repeat;
+    color: var(--color-ink-soft);
+  }
+
+  @media (width < 64rem) {
+    .cabinet {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .paste,
+    .widget {
+      grid-column: span 2;
+      grid-row: auto;
+    }
+
+    .search,
+    .kinds,
+    .private,
+    .pins {
+      grid-column: span 1;
+    }
+  }
+
+  @media (width < 40rem) {
+    .cabinet {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .card,
+    .paste,
+    .widget,
+    .search,
+    .kinds,
+    .private,
+    .pins {
+      grid-column: auto;
+      padding: var(--space-6);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .sequence :global(.key),
+    .done,
+    .typed {
+      animation: none;
+    }
+  }
+</style>

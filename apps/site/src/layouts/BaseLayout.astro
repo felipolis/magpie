@@ -1,0 +1,38 @@
+---
+import '../styles/global.css';
+
+import { getImage } from 'astro:assets';
+
+import icon from '$brand/icon.png';
+
+import { DESCRIPTION, NAME, TAGLINE } from '../site';
+
+const FAVICON_SIZE = 64;
+const TOUCH_ICON_SIZE = 180;
+const favicon = await getImage({ src: icon, width: FAVICON_SIZE, format: 'png' });
+const touchIcon = await getImage({ src: icon, width: TOUCH_ICON_SIZE, format: 'png' });
+const title = `${NAME} · ${TAGLINE}`;
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={DESCRIPTION} />
+    <meta name="theme-color" content="#f4efe6" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={DESCRIPTION} />
+    <link rel="icon" type="image/png" href={favicon.src} />
+    <link rel="apple-touch-icon" href={touchIcon.src} />
+    <!-- Reveal animations only hide content once scripts can show it again. -->
+    <script is:inline>
+      document.documentElement.classList.add('js');
+    </script>
+  </head>
+  <body>
+    <slot />
+  </body>
+</html>

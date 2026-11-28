@@ -1,0 +1,120 @@
+---
+/** A clip as the app lists it: what it is, where and when it was copied. */
+import {
+  faFileLines,
+  faFont,
+  faImage,
+  faLink,
+  type IconDefinition,
+} from '@fortawesome/free-solid-svg-icons';
+import type { ImageMetadata } from 'astro';
+import { Image } from 'astro:assets';
+
+import Icon from './Icon.astro';
+
+export type ClipKind = 'text' | 'link' | 'image' | 'files';
+
+interface Props {
+  kind: ClipKind;
+  title: string;
+  meta: string;
+  /** A picture in place of the kind's icon, for image clips. */
+  thumbnail?: ImageMetadata;
+  /** A colour in place of the kind's icon, for copied colour codes. */
+  swatch?: string;
+  class?: string;
+}
+
+const KIND_ICONS: Readonly<Record<ClipKind, IconDefinition>> = {
+  text: faFont,
+  link: faLink,
+  image: faImage,
+  files: faFileLines,
+};
+/** Matches --size-clip-icon, so thumbnails are sharp at that size. */
+const THUMBNAIL_WIDTH = 36;
+
+const { kind, title, meta, thumbnail, swatch, class: className } = Astro.props;
+---
+
+<span class:list={['clip', className]} data-kind={kind}>
+  <span class="visual">
+    {thumbnail ? (
+      <Image src={thumbnail} width={THUMBNAIL_WIDTH} densities={[1, 2]} alt="" />
+    ) : swatch ? (
+      <span class="swatch" style={{ '--swatch': swatch }} />
+    ) : (
+      <Icon icon={KIND_ICONS[kind]} />
+    )}
+  </span>
+  <span class="text">
+    <span class="title" data-clip-title>
+      {title}
+    </span>
+    <span class="meta" data-clip-meta>
+      {meta}
+    </span>
+  </span>
+  <slot />
+</span>
+
+<style>
+  .clip {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    min-width: 0;
+    padding: var(--space-3);
+    border: var(--border-width) solid var(--color-line);
+    border-radius: var(--radius-md);
+    background: var(--color-paper);
+  }
+
+  .visual {
+    --icon-size: var(--size-icon);
+
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: var(--size-clip-icon);
+    height: var(--size-clip-icon);
+    overflow: hidden;
+    border-radius: var(--radius-sm);
+    background: var(--kind-soft);
+    color: var(--kind-color);
+  }
+
+  .visual img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .swatch {
+    width: 100%;
+    height: 100%;
+    background: var(--swatch);
+  }
+
+  .text {
+    display: grid;
+    min-width: 0;
+    line-height: var(--leading-snug);
+  }
+
+  .title {
+    overflow: hidden;
+    font-size: var(--text-sm);
+    font-weight: var(--weight-semibold);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .meta {
+    overflow: hidden;
+    color: var(--color-muted);
+    font-size: var(--text-xs);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+</style>

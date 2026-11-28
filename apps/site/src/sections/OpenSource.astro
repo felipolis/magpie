@@ -1,0 +1,146 @@
+---
+import { faGithub } from '@fortawesome/free-brands-svg-icons';
+import { faCode } from '@fortawesome/free-solid-svg-icons';
+
+import Icon from '../components/Icon.astro';
+import MagpieSprite from '../components/MagpieSprite.astro';
+import { ISSUES_URL, LICENSE_URL, REPOSITORY_URL } from '../site';
+
+const STACK = ['Rust', 'Tauri', 'Svelte', 'TypeScript', 'SQLite'];
+/** Matches the closing bird's size. */
+const BIRD_WIDTH = 160;
+---
+
+<section class="open-source">
+  <div class="container inner">
+    <MagpieSprite class="bird" width={BIRD_WIDTH} interactive />
+    <p class="eyebrow" data-reveal>
+      Open source
+    </p>
+    <h2 data-reveal style="--reveal-order: 1">
+      Built in the open. <em>Yours to keep.</em>
+    </h2>
+    <p class="lead" data-reveal style="--reveal-order: 2">
+      Magpie is free software under the <a href={LICENSE_URL}>MIT License</a>. Read the code, report
+      a bug or bring an idea: the whole nest is on GitHub.
+    </p>
+    <ul class="stack" data-reveal style="--reveal-order: 3" aria-label="Built with">
+      {STACK.map((name) => (
+        <li>{name}</li>
+      ))}
+    </ul>
+    <div class="actions" data-reveal style="--reveal-order: 4">
+      <a class="primary" href={REPOSITORY_URL}>
+        <Icon icon={faGithub} /> Explore the code
+      </a>
+      <a class="secondary" href={ISSUES_URL}>
+        <Icon icon={faCode} /> Report an issue
+      </a>
+    </div>
+  </div>
+</section>
+
+<style>
+  .open-source {
+    position: relative;
+    padding-block: var(--space-section);
+    overflow: hidden;
+    background: var(--color-night);
+    color: var(--color-on-night);
+  }
+
+  /* The sheen line, the brand's signature, across the top edge. */
+  .open-source::before {
+    content: '';
+    position: absolute;
+    inset: 0 0 auto;
+    height: 2px;
+    background: var(--gradient-sheen-line);
+  }
+
+  .inner {
+    display: grid;
+    gap: var(--space-5);
+    justify-items: center;
+    max-width: var(--text-width-wide);
+    text-align: center;
+  }
+
+  /* A pale glow behind the bird keeps its black plumage readable on the night. */
+  .inner :global(.bird) {
+    width: var(--size-closing-bird);
+    border-radius: 50%;
+    background: radial-gradient(closest-side, var(--glow-moon), transparent);
+  }
+
+  .eyebrow {
+    color: var(--color-on-night-muted);
+  }
+
+  h2 {
+    font-size: var(--text-3xl);
+  }
+
+  h2 em {
+    font-style: italic;
+    color: var(--sheen-teal);
+  }
+
+  .lead {
+    color: var(--color-on-night-muted);
+    font-size: var(--text-lg);
+  }
+
+  .lead a {
+    color: var(--color-on-night);
+  }
+
+  .stack {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: var(--space-2);
+  }
+
+  .stack li {
+    padding: var(--space-1) var(--space-4);
+    border: var(--border-width) solid var(--color-night-line);
+    border-radius: var(--radius-full);
+    color: var(--color-on-night-muted);
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+  }
+
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: var(--space-3);
+    margin-top: var(--space-4);
+  }
+
+  .actions a {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-3) var(--space-6);
+    border-radius: var(--radius-full);
+    font-weight: var(--weight-semibold);
+    text-decoration: none;
+    transition: transform var(--duration-fast) var(--ease-out);
+  }
+
+  .actions a:hover {
+    transform: translateY(var(--lift-hover));
+  }
+
+  .primary {
+    background: var(--color-paper);
+    color: var(--color-ink);
+  }
+
+  .secondary {
+    border: var(--border-width) solid var(--color-night-line);
+    color: var(--color-on-night);
+  }
+</style>

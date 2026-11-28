@@ -1,0 +1,193 @@
+---
+/**
+ * The magpie, alive: the same frames and poses as the app's widget. Frames
+ * swap like a flip-book while the layers around them breathe, hop when the
+ * pointer arrives and dip on every peck. `scripts/magpie.ts` drives it.
+ */
+import { faStar } from '@fortawesome/free-solid-svg-icons';
+import { Image } from 'astro:assets';
+
+import blink from '$brand/magpie/blink.png';
+import idle from '$brand/magpie/idle.png';
+import peck from '$brand/magpie/peck.png';
+import tilt from '$brand/magpie/tilt.png';
+import wings from '$brand/magpie/wings.png';
+
+import Icon from './Icon.astro';
+
+interface Props {
+  /** Rendered width in CSS pixels, so the right image sizes are generated. */
+  width: number;
+  /** Whether hovering and clicking the bird make it react. */
+  interactive?: boolean;
+  class?: string;
+}
+
+const { width, interactive = false, class: className } = Astro.props;
+const FRAMES = { idle, blink, tilt, wings, peck };
+const PIXEL_DENSITIES = [1, 2];
+---
+
+<div
+  class:list={['magpie', className]}
+  data-magpie
+  data-pose="idle"
+  data-interactive={interactive ? '' : undefined}
+>
+  <div class="hop">
+    <div class="breath">
+      <div class="action">
+        {Object.entries(FRAMES).map(([pose, frame]) => (
+          <Image
+            class="frame"
+            data-frame={pose}
+            src={frame}
+            width={width}
+            densities={PIXEL_DENSITIES}
+            alt=""
+            loading="eager"
+            draggable="false"
+          />
+        ))}
+      </div>
+    </div>
+  </div>
+  <span class="sparkle" aria-hidden="true">
+    <Icon icon={faStar} />
+  </span>
+</div>
+
+<style>
+  .magpie {
+    position: relative;
+    aspect-ratio: 1;
+    filter: var(--shadow-bird);
+    user-select: none;
+  }
+
+  [data-interactive] {
+    cursor: pointer;
+  }
+
+  .hop,
+  .breath,
+  .action {
+    width: 100%;
+    height: 100%;
+  }
+
+  /* The bird stands on its feet, so it breathes and dips from the bottom. */
+  .breath,
+  .action {
+    transform-origin: 50% 90%;
+  }
+
+  .breath {
+    animation: breathe var(--duration-breathe) ease-in-out infinite;
+  }
+
+  [data-interactive]:hover .hop {
+    animation: hop var(--duration-hop) var(--ease-spring);
+  }
+
+  [data-pose='wings'] .action {
+    animation: flutter var(--duration-flutter) ease-in-out infinite alternate;
+  }
+
+  [data-pose='peck'] .action {
+    animation: peck var(--duration-peck) ease-in-out infinite alternate;
+  }
+
+  .frame {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    visibility: hidden;
+  }
+
+  [data-pose='idle'] [data-frame='idle'],
+  [data-pose='blink'] [data-frame='blink'],
+  [data-pose='tilt'] [data-frame='tilt'],
+  [data-pose='wings'] [data-frame='wings'],
+  [data-pose='peck'] [data-frame='peck'] {
+    visibility: visible;
+  }
+
+  /* Bursts just ahead of the beak in the pecking pose. */
+  .sparkle {
+    position: absolute;
+    right: 2%;
+    bottom: 10%;
+    display: grid;
+    width: 11%;
+    aspect-ratio: 1;
+    color: var(--sheen-teal);
+    opacity: 0;
+  }
+
+  .sparkle :global(.icon) {
+    width: 100%;
+    height: 100%;
+  }
+
+  :global(.sparkling) > .sparkle {
+    animation: sparkle var(--duration-sparkle) var(--ease-out);
+  }
+
+  @keyframes breathe {
+    50% {
+      transform: scale(var(--breathe-scale));
+    }
+  }
+
+  @keyframes hop {
+    40% {
+      transform: translateY(calc(-1 * var(--hop-height)));
+    }
+  }
+
+  @keyframes flutter {
+    to {
+      transform: translateY(calc(-1 * var(--flutter-lift)));
+    }
+  }
+
+  @keyframes peck {
+    to {
+      transform: translateY(var(--peck-dip)) rotate(var(--peck-tilt));
+    }
+  }
+
+  @keyframes sparkle {
+    from {
+      opacity: 0;
+      transform: scale(0.3) rotate(-30deg);
+    }
+
+    25% {
+      opacity: 1;
+      transform: scale(1) rotate(0deg);
+    }
+
+    to {
+      opacity: 0;
+      transform: translateY(-60%) scale(1.15) rotate(20deg);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .breath,
+    [data-interactive]:hover .hop,
+    [data-pose='wings'] .action,
+    [data-pose='peck'] .action {
+      animation: none;
+    }
+  }
+</style>
+
+<script>
+  import { bringMagpiesToLife } from '../scripts/magpie';
+
+  bringMagpiesToLife();
+</script>

@@ -7,7 +7,7 @@ import ts from 'typescript-eslint';
 
 export default defineConfig(
   {
-    ignores: ['**/dist/', '**/.astro/', 'target/', 'apps/desktop/src-tauri/'],
+    ignores: ['**/dist/', '**/.astro/', '**/.wrangler/', 'target/', 'apps/desktop/src-tauri/'],
   },
   js.configs.recommended,
   ts.configs.strictTypeChecked,

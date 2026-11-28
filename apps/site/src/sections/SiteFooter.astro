@@ -1,0 +1,55 @@
+---
+import { LATEST_RELEASE_URL, LICENSE_URL, NAME, REPOSITORY_URL } from '../site';
+
+const LINKS = [
+  { href: REPOSITORY_URL, label: 'GitHub' },
+  { href: LATEST_RELEASE_URL, label: 'Releases' },
+  { href: LICENSE_URL, label: 'MIT License' },
+];
+---
+
+<footer class="site-footer">
+  <div class="container bar">
+    <p>{NAME}: everything you copy, close at hand. No trackers on this page either.</p>
+    <ul>
+      {LINKS.map((link) => (
+        <li>
+          <a href={link.href}>{link.label}</a>
+        </li>
+      ))}
+    </ul>
+  </div>
+</footer>
+
+<style>
+  .site-footer {
+    padding-block: var(--space-8);
+    background: var(--color-night);
+    color: var(--color-on-night-muted);
+    font-size: var(--text-sm);
+  }
+
+  .bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-4);
+    padding-top: var(--space-8);
+    border-top: var(--border-width) solid var(--color-night-line);
+  }
+
+  ul {
+    display: flex;
+    gap: var(--space-6);
+  }
+
+  a {
+    text-decoration: none;
+    transition: color var(--duration-fast) var(--ease-out);
+  }
+
+  a:hover {
+    color: var(--color-on-night);
+  }
+</style>

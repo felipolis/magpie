@@ -3,6 +3,7 @@ pnpm-lock.yaml
 target/
 dist/
 .astro/
+.wrangler/
 apps/desktop/src-tauri/gen/
 apps/desktop/src-tauri/icons/
 *.md

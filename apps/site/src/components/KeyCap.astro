@@ -1,0 +1,40 @@
+---
+/** A keyboard key. `mac` is how the key reads on a Mac: "⌘" for Ctrl, "⌥" for Alt. */
+interface Props {
+  mac?: string;
+}
+
+const { mac } = Astro.props;
+---
+
+<kbd class="key" data-mac={mac}>
+  <slot />
+</kbd>
+
+<style>
+  .key {
+    display: inline-grid;
+    place-items: center;
+    min-width: 2em;
+    padding: 0.15em 0.55em;
+    border: var(--border-width) solid var(--key-border, var(--color-line-strong));
+    border-bottom-width: var(--size-key-depth);
+    border-radius: var(--radius-sm);
+    background: var(--key-background, var(--color-paper));
+    color: var(--key-color, var(--color-ink));
+    font-family: var(--font-mono);
+    font-size: 0.85em;
+    font-weight: var(--weight-medium);
+    line-height: 1.4;
+  }
+</style>
+
+<script>
+  import { currentSystem, detectPlatform } from '../scripts/platform';
+
+  if (detectPlatform(currentSystem()) === 'mac') {
+    for (const key of document.querySelectorAll<HTMLElement>('kbd[data-mac]')) {
+      key.textContent = key.dataset['mac'] ?? key.textContent;
+    }
+  }
+</script>

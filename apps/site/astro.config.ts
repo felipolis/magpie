@@ -1,0 +1,19 @@
+import { fileURLToPath } from 'node:url';
+
+import { defineConfig } from 'astro/config';
+
+function fromRoot(path: string): string {
+  return fileURLToPath(new URL(path, import.meta.url));
+}
+
+export default defineConfig({
+  vite: {
+    resolve: {
+      alias: {
+        // The artwork and screenshots the app and the README use too.
+        $brand: fromRoot('../../brand'),
+        $media: fromRoot('../../docs/media'),
+      },
+    },
+  },
+});

@@ -5,6 +5,7 @@ node_modules/
 /target/
 dist/
 .astro/
+.wrangler/
 apps/desktop/src-tauri/gen/
 
 # Logs and caches

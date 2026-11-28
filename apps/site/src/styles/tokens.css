@@ -1,0 +1,180 @@
+/*
+  Design tokens of the website. The palette is the app's: the cream and ink
+  of a magpie's plumage, and the iridescent sheen of its wings as the one
+  signature colour. Components read only these variables.
+*/
+
+:root {
+  /* Typography */
+  --font-display: 'Fraunces Variable', 'Iowan Old Style', Georgia, serif;
+  --font-body: 'Instrument Sans Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: 'JetBrains Mono Variable', ui-monospace, 'Cascadia Code', monospace;
+
+  --text-xs: 0.75rem;
+  --text-sm: 0.875rem;
+  --text-md: 1rem;
+  --text-lg: 1.125rem;
+  --text-xl: 1.375rem;
+  --text-2xl: clamp(1.5rem, 1.1rem + 1.4vw, 2rem);
+  --text-3xl: clamp(2.25rem, 1.3rem + 3.6vw, 3.75rem);
+  --text-hero: clamp(3rem, 1.4rem + 6.4vw, 6.5rem);
+
+  --leading-display: 0.98;
+  --leading-snug: 1.25;
+  --leading-normal: 1.6;
+  --tracking-display: -0.025em;
+  --tracking-label: 0.12em;
+
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+  /* Fraunces' soft, slightly wonky optical style for headlines. */
+  --display-variation: 'SOFT' 100, 'WONK' 1;
+
+  /* Spacing */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.25rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --space-10: 2.5rem;
+  --space-12: 3rem;
+  --space-16: 4rem;
+  --space-24: 6rem;
+  --space-section: clamp(5rem, 3rem + 8vw, 10rem);
+
+  /* Layout */
+  --page-width: 76rem;
+  --text-width: 36rem;
+  --text-width-wide: 44rem;
+  --gutter: clamp(1rem, 4vw, 2.5rem);
+
+  /* Shapes */
+  --radius-sm: 0.5rem;
+  --radius-md: 0.75rem;
+  --radius-lg: 1.25rem;
+  --radius-xl: 2rem;
+  --radius-full: 999px;
+  --border-width: 1px;
+
+  /* Sizes */
+  --size-icon: 1.125rem;
+  --size-icon-lg: 1.375rem;
+  --size-control: 3rem;
+  --size-control-sm: 2.25rem;
+  --size-brand-mark: 2.25rem;
+  --size-header: 4.25rem;
+  --size-window-bird: 2.75rem;
+  --size-clip-icon: 2.25rem;
+  --size-platform-icon: 2.5rem;
+  --size-stage: 34rem;
+  --size-stage-narrow: 30rem;
+  --size-desk: 16rem;
+  --size-desk-bird: 12.5rem;
+  --size-closing-bird: 10rem;
+  --size-settings-shot: 40rem;
+  --size-key-depth: 3px;
+  --size-key-depth-pressed: 1px;
+  --size-caret: 2px;
+
+  /* Palette */
+  color-scheme: light;
+  --color-cream: #f4efe6;
+  --color-paper: #fbf9f4;
+  --color-sand: #ebe4d6;
+  --color-line: #e2dacb;
+  --color-line-strong: #cfc5b3;
+  --color-ink: #13161c;
+  --color-ink-soft: #3b414c;
+  --color-muted: #646a75;
+  --color-night: #0f1217;
+  --color-night-raised: #181c24;
+  --color-night-line: #2a303b;
+  --color-on-night: #eeebe5;
+  --color-on-night-muted: #a1a7b2;
+  --color-accent: #2f66d0;
+  --color-accent-soft: rgb(47 102 208 / 12%);
+  --color-focus-ring: #2f66d0;
+
+  --color-kind-text: #5b616c;
+  --color-kind-text-soft: #eeebe4;
+  --color-kind-link: #2f66d0;
+  --color-kind-link-soft: rgb(47 102 208 / 11%);
+  --color-kind-image: #1a8a82;
+  --color-kind-image-soft: rgb(26 138 130 / 11%);
+  --color-kind-files: #a8691b;
+  --color-kind-files-soft: rgb(168 105 27 / 12%);
+
+  /* The iridescent sheen of the magpie's wings. */
+  --sheen-teal: #1fa39a;
+  --sheen-blue: #3d6fd8;
+  --sheen-violet: #6a55c9;
+  --gradient-sheen: linear-gradient(
+    120deg,
+    var(--sheen-teal) 0%,
+    var(--sheen-blue) 45%,
+    var(--sheen-violet) 75%,
+    var(--sheen-teal) 100%
+  );
+  --gradient-sheen-line: linear-gradient(
+    90deg,
+    transparent 0%,
+    var(--sheen-teal) 20%,
+    var(--sheen-blue) 50%,
+    var(--sheen-violet) 80%,
+    transparent 100%
+  );
+  --glow-teal: rgb(31 163 154 / 28%);
+  --glow-violet: rgb(106 85 201 / 26%);
+  --glow-moon: rgb(238 235 229 / 22%);
+
+  /* Depth */
+  --shadow-card: 0 1px 2px rgb(19 22 28 / 6%), 0 12px 32px -12px rgb(19 22 28 / 18%);
+  --shadow-float: 0 2px 4px rgb(19 22 28 / 6%), 0 22px 44px -18px rgb(19 22 28 / 30%);
+  --shadow-bird: drop-shadow(0 0.75rem 1rem rgb(19 22 28 / 18%));
+  --shadow-window: 0 2px 6px rgb(19 22 28 / 8%), 0 48px 96px -32px rgb(19 22 28 / 45%);
+
+  /* Motion */
+  --duration-fast: 160ms;
+  --duration-normal: 320ms;
+  --duration-slow: 700ms;
+  --duration-drift: 7s;
+  --duration-shimmer: 8s;
+  --duration-breathe: 3.6s;
+  --duration-hop: 420ms;
+  --duration-flutter: 120ms;
+  --duration-peck: 220ms;
+  --duration-sparkle: 800ms;
+  --duration-caret: 1s;
+  --duration-sequence: 4s;
+  --sequence-stagger: 0.25s;
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --reveal-rise: 1.75rem;
+  --drift-distance: 0.6rem;
+  --peck-dip: 0.35rem;
+  --peck-tilt: 4deg;
+  --flutter-lift: 1.5%;
+  --hop-height: 0.75rem;
+  --breathe-scale: 1.025;
+  --focus-ring-width: 2px;
+  --opacity-secondary: 0.72;
+  --lift-hover: -2px;
+  --blur-glow: blur(40px);
+  --blur-glass: blur(14px) saturate(1.2);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --duration-fast: 0ms;
+    --duration-normal: 0ms;
+    --duration-slow: 0ms;
+    --reveal-rise: 0;
+    --drift-distance: 0;
+    --peck-dip: 0;
+    --hop-height: 0;
+    --breathe-scale: 1;
+  }
+}

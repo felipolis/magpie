@@ -1,0 +1,51 @@
+name: Site
+
+# Deploys the website to Cloudflare whenever what it is built from changes on
+# `main`. CI checks it on every push and pull request. New releases need no
+# deploy: the page reads the latest release in the visitor's browser.
+#
+# Needs the CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID repository secrets.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'apps/site/**'
+      # The magpie, the release files and the pictures the site shares.
+      - 'packages/**'
+      - 'brand/**'
+      - 'docs/media/**'
+      - 'pnpm-lock.yaml'
+      - '.github/workflows/site.yml'
+  workflow_dispatch:
+
+# A newer push makes a running deploy pointless.
+concurrency:
+  group: site
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: Build and deploy
+    runs-on: ubuntu-latest
+    env:
+      # Wrangler's anonymous usage reports stay off, like everything else here.
+      WRANGLER_SEND_METRICS: false
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @magpie/site build
+      - name: Deploy to Cloudflare
+        uses: cloudflare/wrangler-action@v4
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: apps/site
+          command: deploy
