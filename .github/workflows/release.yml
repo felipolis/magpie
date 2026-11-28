@@ -53,12 +53,11 @@ jobs:
           - name: Windows
             os: windows-latest
             args: ''
-          - name: macOS (Apple silicon)
+          # One app for Apple silicon and Intel Macs: macOS runs the right half
+          # of it, so nobody has to know which chip their Mac has.
+          - name: macOS
             os: macos-latest
-            args: --target aarch64-apple-darwin
-          - name: macOS (Intel)
-            os: macos-latest
-            args: --target x86_64-apple-darwin
+            args: --target universal-apple-darwin
           - name: Linux
             os: ubuntu-22.04
             args: ''
@@ -72,13 +71,11 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev \
             librsvg2-dev libxdo-dev libssl-dev patchelf
+      # A universal app is compiled for both chips.
       - name: Add the macOS targets
         if: runner.os == 'macOS'
         run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
       - uses: Swatinem/rust-cache@v2
-        with:
-          # Both macOS builds run on the same runner image; keep their caches apart.
-          key: ${{ matrix.name }}
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
         with:
@@ -102,6 +99,22 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.release-please.outputs.tag }}
+      # Node runs the TypeScript script as it is; it needs no dependencies.
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+      # GitHub lists release files by their technical names only; the guide
+      # says, in plain words, which one each system needs.
+      - name: Write the download guide into the release notes
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_ID: ${{ needs.release-please.outputs.id }}
+          # Set the SITE_URL repository variable once the website is online.
+          SITE_URL: ${{ vars.SITE_URL }}
+        run: node tools/release/download-guide.ts
       - name: Publish the draft release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
