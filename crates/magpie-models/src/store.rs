@@ -95,7 +95,12 @@ impl ModelStore {
     /// Fails when a file exists but cannot be deleted.
     pub fn remove(&self, assets: &[Asset], keep: &[Asset]) -> Result<()> {
         for asset in assets.iter().filter(|asset| !keep.contains(asset)) {
-            match fs::remove_file(self.path(asset)) {
+            let path = self.path(asset);
+            let removed = match path.parent() {
+                Some(folder) if asset.packing.is_folder() => fs::remove_dir_all(folder),
+                _ => fs::remove_file(&path),
+            };
+            match removed {
                 Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(error.into()),
                 _ => {}
             }
@@ -113,24 +118,38 @@ impl ModelStore {
         on_bytes: &mut dyn FnMut(u64),
     ) -> Result<()> {
         let target = self.path(asset);
-        if let Some(parent) = target.parent() {
+        let folder = target.parent().unwrap_or(&self.root).to_owned();
+        // A folder asset is downloaded beside its folder, which appears whole.
+        let partial = if asset.packing.is_folder() {
+            with_suffix(&folder, DOWNLOAD_SUFFIX)
+        } else {
+            with_suffix(&target, DOWNLOAD_SUFFIX)
+        };
+        if let Some(parent) = partial.parent() {
             fs::create_dir_all(parent)?;
         }
-        let partial = with_suffix(&target, DOWNLOAD_SUFFIX);
         let written = write_hashed(&mut download, &partial, cancel, on_bytes)
             .and_then(|(size, digest)| verify(asset, size, &digest));
         if let Err(error) = written {
             let _ = fs::remove_file(&partial);
             return Err(error);
         }
-        match asset.packing {
-            Packing::Plain => Ok(fs::rename(&partial, &target)?),
-            Packing::Zip { member } => {
-                let unpacked = unpack_zip(&partial, member, &target);
-                let _ = fs::remove_file(&partial);
-                unpacked
-            }
-        }
+        let unpacked = match asset.packing {
+            Packing::Plain => return Ok(fs::rename(&partial, &target)?),
+            Packing::Zip { member } => unpack_zip(&partial, member, &target),
+            Packing::ZipFolder => unpack_folder(&folder, &target, |unpacking| {
+                let mut zip = zip::ZipArchive::new(BufReader::new(File::open(&partial)?))?;
+                zip.extract(unpacking)?;
+                Ok(unpacking.to_owned())
+            }),
+            Packing::TarGzFolder { root } => unpack_folder(&folder, &target, |unpacking| {
+                let gz = flate2::read::GzDecoder::new(BufReader::new(File::open(&partial)?));
+                tar::Archive::new(gz).unpack(unpacking)?;
+                Ok(unpacking.join(root))
+            }),
+        };
+        let _ = fs::remove_file(&partial);
+        unpacked
     }
 }
 
@@ -208,6 +227,33 @@ fn unpack_zip(archive: &Path, member: &str, target: &Path) -> Result<()> {
         error => error.into(),
     })?;
     write_atomically(&mut entry, target)
+}
+
+/// Unpacks an archive into a partial folder, then gives the folder its
+/// final name, once the file that must be there is.
+fn unpack_folder(
+    folder: &Path,
+    target: &Path,
+    unpack: impl FnOnce(&Path) -> Result<PathBuf>,
+) -> Result<()> {
+    let unpacking = with_suffix(folder, PARTIAL_SUFFIX);
+    let _ = fs::remove_dir_all(&unpacking);
+    fs::create_dir_all(&unpacking)?;
+    let result = unpack(&unpacking).and_then(|unpacked| {
+        if !unpacked.join(file_name(target)).is_file() {
+            return Err(Error::MissingMember {
+                member: file_name(target).to_string_lossy().into_owned(),
+            });
+        }
+        let _ = fs::remove_dir_all(folder);
+        Ok(fs::rename(unpacked, folder)?)
+    });
+    let _ = fs::remove_dir_all(&unpacking);
+    result
+}
+
+fn file_name(path: &Path) -> &std::ffi::OsStr {
+    path.file_name().unwrap_or_default()
 }
 
 fn write_atomically(source: &mut impl Read, target: &Path) -> Result<()> {
@@ -338,6 +384,78 @@ mod tests {
 
         assert_eq!(fs::read(store.path(&asset)).unwrap(), CONTENT);
         assert!(!with_suffix(&store.path(&asset), DOWNLOAD_SUFFIX).exists());
+    }
+
+    #[test]
+    fn a_zip_folder_is_unpacked_whole() {
+        let mut archive = Cursor::new(Vec::new());
+        let mut zip = zip::ZipWriter::new(&mut archive);
+        for name in ["server.exe", "lib.dll"] {
+            zip.start_file(name, zip::write::SimpleFileOptions::default())
+                .unwrap();
+            zip.write_all(CONTENT).unwrap();
+        }
+        zip.finish().unwrap();
+        let download = archive.into_inner();
+        let dir = tempfile::tempdir().unwrap();
+        let store = ModelStore::new(dir.path());
+        let asset = Asset {
+            path: "server/b1/server.exe",
+            ..asset(&download, Packing::ZipFolder)
+        };
+
+        install(&store, &download, &asset).unwrap();
+
+        assert!(store.has_all(&[asset]));
+        assert!(dir.path().join("server/b1/lib.dll").is_file());
+
+        store.remove(&[asset], &[]).unwrap();
+        assert!(!dir.path().join("server/b1").exists());
+    }
+
+    #[test]
+    fn a_tar_gz_folder_is_unpacked_without_its_root() {
+        let mut builder = tar::Builder::new(flate2::write::GzEncoder::new(
+            Vec::new(),
+            flate2::Compression::fast(),
+        ));
+        for name in ["build-1/server", "build-1/libllama.so"] {
+            let mut header = tar::Header::new_gnu();
+            header.set_size(CONTENT.len() as u64);
+            header.set_mode(0o755);
+            header.set_cksum();
+            builder.append_data(&mut header, name, CONTENT).unwrap();
+        }
+        let download = builder.into_inner().unwrap().finish().unwrap();
+        let dir = tempfile::tempdir().unwrap();
+        let store = ModelStore::new(dir.path());
+        let asset = Asset {
+            path: "server/b1/server",
+            ..asset(&download, Packing::TarGzFolder { root: "build-1" })
+        };
+
+        install(&store, &download, &asset).unwrap();
+
+        assert!(store.has_all(&[asset]));
+        assert!(dir.path().join("server/b1/libllama.so").is_file());
+    }
+
+    #[test]
+    fn a_folder_without_its_file_is_rejected() {
+        let mut archive = Cursor::new(Vec::new());
+        zip::ZipWriter::new(&mut archive).finish().unwrap();
+        let download = archive.into_inner();
+        let dir = tempfile::tempdir().unwrap();
+        let store = ModelStore::new(dir.path());
+        let asset = Asset {
+            path: "server/b1/server.exe",
+            ..asset(&download, Packing::ZipFolder)
+        };
+
+        let error = install(&store, &download, &asset).unwrap_err();
+
+        assert!(matches!(error, Error::MissingMember { .. }), "{error}");
+        assert!(!dir.path().join("server/b1").exists());
     }
 
     #[test]

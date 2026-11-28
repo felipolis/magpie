@@ -5,6 +5,20 @@ pub enum Packing {
     Plain,
     /// The file is one member of a zip archive.
     Zip { member: &'static str },
+    /// The whole zip archive is unpacked into the file's folder, which holds
+    /// nothing else; the file is the one that must be there.
+    ZipFolder,
+    /// The whole gzipped tar archive is unpacked into the file's folder,
+    /// without the archive's own top folder `root`.
+    TarGzFolder { root: &'static str },
+}
+
+impl Packing {
+    /// Whether the asset is a whole folder, named after its file's parent.
+    #[must_use]
+    pub fn is_folder(self) -> bool {
+        matches!(self, Self::ZipFolder | Self::TarGzFolder { .. })
+    }
 }
 
 /// One file Magpie downloads, pinned by the checksum of its download.

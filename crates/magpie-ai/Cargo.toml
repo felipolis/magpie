@@ -8,6 +8,8 @@ rust-version.workspace = true
 publish = false
 
 [dependencies]
+base64.workspace = true
+getrandom = "0.3.4"
 image.workspace = true
 # ONNX Runtime is loaded from the downloaded library, never linked or
 # fetched at build time. Pinned: release candidates change their API.
@@ -17,10 +19,23 @@ ort = { version = "=2.0.0-rc.15", default-features = false, features = [
   "load-dynamic",
   "api-31",
 ] }
+# Plain HTTP to the assistant on localhost. In the app, other crates turn on
+# reqwest's TLS, which then needs a crypto provider: ring, as everywhere else.
+reqwest = { version = "0.13.5", default-features = false, features = ["blocking"] }
+rustls = { version = "0.23.46", default-features = false, features = ["ring", "std"] }
+serde_json.workspace = true
 thiserror.workspace = true
 # The pure-Rust regex engine, without C dependencies.
 tokenizers = { version = "0.23.2", default-features = false, features = ["fancy-regex"] }
 tracing.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.62.2", features = [
+  "Win32_Foundation",
+  "Win32_Security",
+  "Win32_System_JobObjects",
+  "Win32_System_Threading",
+] }
 
 [dev-dependencies]
 magpie-models.workspace = true

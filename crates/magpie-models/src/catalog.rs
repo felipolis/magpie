@@ -8,6 +8,9 @@
 //!   English, Portuguese, Spanish and about thirty other languages.
 //! - `EmbeddingGemma` 2 comes from onnx-community's ONNX export, Apache 2.0:
 //!   text in over a hundred languages and images, in one vector space.
+//! - The assistant runs Gemma 4 (E4B, or E2B to save memory) from
+//!   ggml-org's GGUF files, Apache 2.0, with llama.cpp's `llama-server`
+//!   from its official release b12774 (v1.1.0).
 
 use crate::asset::{Asset, Packing};
 
@@ -18,19 +21,30 @@ pub enum Feature {
     ImageText,
     /// Searching texts and images by what they mean.
     Meaning,
+    /// The assistant that rewrites texts and describes images, with Gemma 4
+    /// E4B.
+    Assistant,
+    /// The same assistant with Gemma 4 E2B, for computers with less memory.
+    AssistantLight,
 }
 
 impl Feature {
-    pub const ALL: [Self; 2] = [Self::ImageText, Self::Meaning];
+    pub const ALL: [Self; 4] = [
+        Self::ImageText,
+        Self::Meaning,
+        Self::Assistant,
+        Self::AssistantLight,
+    ];
 
     /// Every file the feature needs, the runtime included; `None` where no
     /// runtime exists for this computer.
     #[must_use]
     pub fn assets(self) -> Option<Vec<Asset>> {
-        let runtime = RUNTIME?;
-        let models: &[Asset] = match self {
-            Self::ImageText => &IMAGE_TEXT,
-            Self::Meaning => &MEANING,
+        let (runtime, models): (Asset, &[Asset]) = match self {
+            Self::ImageText => (RUNTIME?, &IMAGE_TEXT),
+            Self::Meaning => (RUNTIME?, &MEANING),
+            Self::Assistant => (LLAMA_SERVER?, &ASSISTANT),
+            Self::AssistantLight => (LLAMA_SERVER?, &ASSISTANT_LIGHT),
         };
         Some([&[runtime], models].concat())
     }
@@ -172,6 +186,90 @@ const MEANING: [Asset; 5] = [
     TOKENIZER,
 ];
 
+/// llama.cpp's server with its libraries, where a build exists.
+pub const LLAMA_SERVER: Option<Asset> = llama_server();
+
+/// A file of llama.cpp's release b12774.
+macro_rules! llama_release {
+    ($file:literal) => {
+        concat!(
+            "https://github.com/ggml-org/llama.cpp/releases/download/b12774/",
+            $file
+        )
+    };
+}
+
+const fn llama_server() -> Option<Asset> {
+    if cfg!(all(target_os = "windows", target_arch = "x86_64")) {
+        Some(Asset {
+            path: "llama.cpp/b12774/llama-server.exe",
+            url: llama_release!("llama-b12774-bin-win-cpu-x64.zip"),
+            sha256: "44b70b20f3374eec3d16a002beceefef33cc3565678caeb3eea5f6cacba61836",
+            size: 25_288_075,
+            packing: Packing::ZipFolder,
+        })
+    } else if cfg!(all(target_os = "macos", target_arch = "aarch64")) {
+        Some(Asset {
+            path: "llama.cpp/b12774/llama-server",
+            url: llama_release!("llama-b12774-bin-macos-arm64.tar.gz"),
+            sha256: "70311c4751ed3221e63f47769327dd088d7400f76dcfb81c66ec843db165814d",
+            size: 16_889_601,
+            packing: Packing::TarGzFolder {
+                root: "llama-b12774",
+            },
+        })
+    } else if cfg!(all(target_os = "linux", target_arch = "x86_64")) {
+        Some(Asset {
+            path: "llama.cpp/b12774/llama-server",
+            url: llama_release!("llama-b12774-bin-ubuntu-x64.tar.gz"),
+            sha256: "ab5837cca2317cfb7ecb5f85b550934e7355cd9df74cdde6e106581457034dbb",
+            size: 23_454_685,
+            packing: Packing::TarGzFolder {
+                root: "llama-b12774",
+            },
+        })
+    } else {
+        None
+    }
+}
+
+/// Gemma 4 E4B, 4-bit, and its vision projector.
+pub const ASSISTANT_MODEL: Asset = Asset {
+    path: "gemma-4/E4B-it-Q4_0.gguf",
+    url: "https://huggingface.co/ggml-org/gemma-4-E4B-it-GGUF/resolve/8903cb408c7df39cde2ed15fac397e6d7be92951/gemma-4-E4B-it-Q4_0.gguf",
+    sha256: "a555b900214b477d8880e7832e0b8925e139b0159640036b09fe472b6f2097f2",
+    size: 4_590_807_392,
+    packing: Packing::Plain,
+};
+
+pub const ASSISTANT_PROJECTOR: Asset = Asset {
+    path: "gemma-4/mmproj-E4B-it-Q8_0.gguf",
+    url: "https://huggingface.co/ggml-org/gemma-4-E4B-it-GGUF/resolve/8903cb408c7df39cde2ed15fac397e6d7be92951/mmproj-gemma-4-E4B-it-Q8_0.gguf",
+    sha256: "9257f21a0f5358204b4a612cff83fad2e56412f4f607f0049331ce60c0cf9d34",
+    size: 559_874_848,
+    packing: Packing::Plain,
+};
+
+/// Gemma 4 E2B, 4-bit, and its vision projector.
+pub const ASSISTANT_LIGHT_MODEL: Asset = Asset {
+    path: "gemma-4/E2B-it-Q4_0.gguf",
+    url: "https://huggingface.co/ggml-org/gemma-4-E2B-it-GGUF/resolve/2a8538c2e2d4687953a86c422c7c623cfd022880/gemma-4-E2B-it-Q4_0.gguf",
+    sha256: "8e30dff3ac4c8434c49a7036fa15564bdbb6044e42bf04550bf1a096ad7e6a52",
+    size: 2_841_481_184,
+    packing: Packing::Plain,
+};
+
+pub const ASSISTANT_LIGHT_PROJECTOR: Asset = Asset {
+    path: "gemma-4/mmproj-E2B-it-Q8_0.gguf",
+    url: "https://huggingface.co/ggml-org/gemma-4-E2B-it-GGUF/resolve/2a8538c2e2d4687953a86c422c7c623cfd022880/mmproj-gemma-4-E2B-it-Q8_0.gguf",
+    sha256: "042cc2561806cd3b5cb5efb25cab76911e3100c43cc09d854904f921924b1429",
+    size: 557_368_096,
+    packing: Packing::Plain,
+};
+
+const ASSISTANT: [Asset; 2] = [ASSISTANT_MODEL, ASSISTANT_PROJECTOR];
+const ASSISTANT_LIGHT: [Asset; 2] = [ASSISTANT_LIGHT_MODEL, ASSISTANT_LIGHT_PROJECTOR];
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -179,7 +277,14 @@ mod tests {
     #[test]
     fn every_asset_is_pinned_and_kept_apart() {
         let mut paths = Vec::new();
-        for asset in IMAGE_TEXT.iter().chain(&MEANING).chain(RUNTIME.iter()) {
+        for asset in IMAGE_TEXT
+            .iter()
+            .chain(&MEANING)
+            .chain(&ASSISTANT)
+            .chain(&ASSISTANT_LIGHT)
+            .chain(RUNTIME.iter())
+            .chain(LLAMA_SERVER.iter())
+        {
             assert_eq!(asset.sha256.len(), 64, "{}", asset.path);
             assert!(asset.sha256.bytes().all(|byte| byte.is_ascii_hexdigit()));
             assert!(asset.url.starts_with("https://"), "{}", asset.url);
@@ -204,7 +309,12 @@ mod tests {
 
     #[test]
     fn urls_point_at_pinned_revisions() {
-        for asset in IMAGE_TEXT.iter().chain(&MEANING) {
+        for asset in IMAGE_TEXT
+            .iter()
+            .chain(&MEANING)
+            .chain(&ASSISTANT)
+            .chain(&ASSISTANT_LIGHT)
+        {
             assert!(!asset.url.contains("/main/"), "{}", asset.url);
         }
     }
