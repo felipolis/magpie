@@ -14,7 +14,9 @@ on:
       - 'packages/**'
       - 'brand/**'
       - 'docs/media/**'
+      # Dependency versions and which install scripts may run.
       - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
       - '.github/workflows/site.yml'
   workflow_dispatch:
 
