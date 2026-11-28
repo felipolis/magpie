@@ -47,7 +47,7 @@ cargo clippy --workspace --all-targets -- --deny warnings
 cargo test --workspace
 ```
 
-The Windows clipboard tests replace what is on your clipboard, so they only run on request:
+Some Windows tests only run on request: the clipboard ones replace what is on your clipboard, and one asks the Windows shell for an application icon, which CI runners do not always provide:
 
 ```sh
 cargo test -p magpie-clipboard -- --ignored --test-threads=1

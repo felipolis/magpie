@@ -441,7 +441,69 @@ impl Drop for ScreenDc {
 
 #[cfg(test)]
 mod tests {
+    use windows::Win32::Graphics::Gdi::CreateBitmap;
+    use windows::Win32::UI::WindowsAndMessaging::CreateIconIndirect;
+
     use super::*;
+
+    const SIZE: i32 = 2;
+    const BLUE_GREEN_RED_OPAQUE: [u8; 4] = [10, 20, 30, 255];
+    const BLUE_GREEN_RED_NO_ALPHA: [u8; 4] = [10, 20, 30, 0];
+    /// A 2×2 one-bit mask, rows padded to 16 bits: top row opaque (0), bottom
+    /// row transparent (1).
+    const TOP_ROW_OPAQUE_MASK: [u8; 4] = [0b0000_0000, 0, 0b1100_0000, 0];
+    const FULLY_OPAQUE_MASK: [u8; 4] = [0; 4];
+
+    /// Builds a 2×2 icon from top-down BGRA pixels and a one-bit mask.
+    fn icon(pixel: [u8; 4], mask: &[u8; 4]) -> OwnedIcon {
+        let pixels = pixel.repeat(4);
+        // SAFETY: `pixels` holds 2×2 32-bit pixels and `mask` 2 rows of a
+        // 16-bit-aligned one-bit bitmap, as described to CreateBitmap; both
+        // outlive the calls, which copy them.
+        let (color, mask) = unsafe {
+            (
+                OwnedBitmap(CreateBitmap(
+                    SIZE,
+                    SIZE,
+                    1,
+                    32,
+                    Some(pixels.as_ptr().cast()),
+                )),
+                OwnedBitmap(CreateBitmap(SIZE, SIZE, 1, 1, Some(mask.as_ptr().cast()))),
+            )
+        };
+        let info = ICONINFO {
+            fIcon: true.into(),
+            hbmMask: mask.0,
+            hbmColor: color.0,
+            ..ICONINFO::default()
+        };
+        // SAFETY: `info` names two live bitmaps of the same size; the call
+        // copies them, so they are still deleted by their owners afterwards.
+        OwnedIcon(unsafe { CreateIconIndirect(&raw const info) }.expect("icon is created"))
+    }
+
+    fn rgba(image: &PngImage) -> Vec<[u8; 4]> {
+        let pixels = image.to_rgba().expect("png decodes");
+        pixels.pixels().map(|pixel| pixel.0).collect()
+    }
+
+    #[test]
+    fn icons_become_rgba_images() {
+        let image = icon_image(&icon(BLUE_GREEN_RED_OPAQUE, &FULLY_OPAQUE_MASK)).expect("converts");
+
+        assert_eq!((image.width(), image.height()), (2, 2));
+        assert_eq!(rgba(&image), [[30, 20, 10, 255]; 4]);
+    }
+
+    #[test]
+    fn icons_without_alpha_take_transparency_from_their_mask() {
+        let image =
+            icon_image(&icon(BLUE_GREEN_RED_NO_ALPHA, &TOP_ROW_OPAQUE_MASK)).expect("converts");
+
+        let alphas: Vec<u8> = rgba(&image).iter().map(|[.., alpha]| *alpha).collect();
+        assert_eq!(alphas, [255, 255, 0, 0]);
+    }
 
     #[test]
     fn the_running_executable_is_described() {
@@ -452,6 +514,7 @@ mod tests {
     }
 
     #[test]
+    #[ignore = "asks the Windows shell for an icon, which CI runners do not always provide"]
     fn system_applications_have_a_name_and_an_icon() {
         let windir = std::env::var_os("WINDIR").expect("WINDIR is set on Windows");
         let notepad = Path::new(&windir).join("System32").join("notepad.exe");
