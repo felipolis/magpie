@@ -1,0 +1,160 @@
+---
+import {
+  faImages,
+  faLanguage,
+  faLock,
+  faWandMagicSparkles,
+} from '@fortawesome/free-solid-svg-icons';
+import { Image } from 'astro:assets';
+
+import searchMeaning from '$media/search-meaning.png';
+
+import Icon from '../components/Icon.astro';
+
+const ABILITIES = [
+  {
+    icon: faImages,
+    title: 'Screenshots, found by their words',
+    text: 'It reads the text in every image you copy, and describes what each one shows.',
+  },
+  {
+    icon: faLanguage,
+    title: 'Clips, found by what they mean',
+    text: 'Search in English, Portuguese or Spanish and find related clips in any of them.',
+  },
+  {
+    icon: faWandMagicSparkles,
+    title: 'Text, polished before you paste',
+    text: 'Fix the writing, make it shorter or more formal, summarize it or translate it.',
+  },
+];
+const SHOT_WIDTHS = [720, 1080, 1440, 2084];
+const SHOT_SIZES = '(width < 64rem) 92vw, 640px';
+---
+
+<section class="local-ai" id="ai">
+  <div class="container inner">
+    <div class="copy">
+      <p class="eyebrow" data-reveal>
+        Optional
+      </p>
+      <h2 data-reveal style="--reveal-order: 1">
+        Artificial intelligence that never leaves your computer.
+      </h2>
+      <p class="lead" data-reveal style="--reveal-order: 2">
+        One switch in the settings. Magpie downloads its open models once, about 3 to 5 GB, and runs
+        them on your processor. Delete them any time to get the space back.
+      </p>
+      <ul class="abilities">
+        {ABILITIES.map((ability, order) => (
+          <li data-reveal style={`--reveal-order: ${String(order + 3)}`}>
+            <span class="badge">
+              <Icon icon={ability.icon} />
+            </span>
+            <span>
+              <strong>{ability.title}</strong>
+              {ability.text}
+            </span>
+          </li>
+        ))}
+      </ul>
+      <p class="private" data-reveal style="--reveal-order: 6">
+        <Icon icon={faLock} /> Nothing is sent anywhere, and secrets are never indexed. On Windows,
+        macOS with Apple silicon and Linux.
+      </p>
+    </div>
+    <Image
+      class="shot"
+      data-reveal
+      src={searchMeaning}
+      widths={SHOT_WIDTHS}
+      sizes={SHOT_SIZES}
+      alt="A search written in Portuguese finding an English message by what it means."
+    />
+  </div>
+</section>
+
+<style>
+  .local-ai {
+    padding-block: var(--space-section);
+    background: var(--color-night);
+    color: var(--color-on-night);
+  }
+
+  .inner {
+    display: grid;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+    align-items: center;
+    gap: var(--space-12);
+  }
+
+  .copy {
+    display: grid;
+    gap: var(--space-5);
+  }
+
+  h2 {
+    font-size: var(--text-3xl);
+  }
+
+  .lead {
+    max-width: var(--text-width);
+    color: var(--color-on-night-muted);
+  }
+
+  .abilities {
+    display: grid;
+    gap: var(--space-4);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .abilities li {
+    display: flex;
+    gap: var(--space-4);
+    align-items: flex-start;
+    color: var(--color-on-night-muted);
+  }
+
+  .abilities strong {
+    display: block;
+    color: var(--color-on-night);
+  }
+
+  .badge {
+    --icon-size: var(--size-icon-lg);
+
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: var(--size-control);
+    height: var(--size-control);
+    border-radius: var(--radius-md);
+    background: var(--gradient-sheen);
+    color: var(--color-paper);
+  }
+
+  .private {
+    --icon-size: var(--text-sm);
+
+    display: flex;
+    gap: var(--space-2);
+    align-items: baseline;
+    color: var(--color-on-night-muted);
+    font-size: var(--text-sm);
+  }
+
+  .shot {
+    width: 100%;
+    height: auto;
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-window);
+  }
+
+  @media (width < 64rem) {
+    .inner {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+</style>
