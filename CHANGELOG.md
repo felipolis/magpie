@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.6.0](https://github.com/felipolis/magpie/compare/v0.5.0...v0.6.0) (2026-11-29)
+
+
+### Features
+
+* **ai:** read the text of images in any script ([fa90877](https://github.com/felipolis/magpie/commit/fa908772b25efb507cbf7c137c3456f3e17e19d5))
+
+
+### Bug Fixes
+
+* **ai:** make local AI safe to turn on and off, and harden its flow ([291d2dd](https://github.com/felipolis/magpie/commit/291d2dd00fa53ed5eafcef14d37363410e7de662))
+
 ## [0.5.0](https://github.com/felipolis/magpie/compare/v0.4.0...v0.5.0) (2026-11-29)
 
 
