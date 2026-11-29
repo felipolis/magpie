@@ -36,7 +36,8 @@ const KEY_BYTES: usize = 32;
 const TEMPERATURE: f64 = 0.3;
 const TOP_P: f64 = 0.95;
 const TOP_K: u32 = 64;
-const DESCRIPTION_TOKENS: u32 = 120;
+/// Room for the description in three languages.
+const DESCRIPTION_TOKENS: u32 = 300;
 /// A rewrite may be longer than its text, but not without bound.
 const MIN_REWRITE_TOKENS: usize = 256;
 
@@ -44,9 +45,12 @@ const REWRITE_SYSTEM: &str = "You rewrite the user's text exactly as the instruc
 Reply with the rewritten text only: no introduction, quotes, notes or explanations. \
 Keep the text's language unless the instruction asks for a translation, and keep its \
 formatting, names, numbers and links.";
+/// Searching finds an image by the words of its description, so it is
+/// written in each language Magpie supports; the first line is shown.
 const DESCRIBE_PROMPT: &str = "Describe this image in one or two short sentences, for \
 finding it later by searching: say what it shows and the most important visible text. \
-Reply with the description only, in English.";
+Write the description three times, each on its own line and without labels: first in \
+English, then in Brazilian Portuguese, then in Spanish. Reply with those three lines only.";
 
 /// The running server, stopped when dropped.
 #[derive(Debug)]
