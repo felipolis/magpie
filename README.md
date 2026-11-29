@@ -38,7 +38,7 @@ Turn on its artificial intelligence and it also finds screenshots by the words i
 - **Paste in one keystroke:** <kbd>Enter</kbd> pastes the clip straight into the app you were using, <kbd>Ctrl</kbd> + <kbd>Enter</kbd> (<kbd>⌘</kbd> + <kbd>Enter</kbd> on macOS) only copies it, and <kbd>Shift</kbd> drops the formatting. You can swap the two actions in the settings. The latest clips are also in the tray menu.
 - **A magpie on your screen:** an optional bird that floats above your windows, blinks and tilts its head, and pecks whenever you copy something. Click it to open your history without leaving the app you are typing in; drag it anywhere, right-click it for its menu, or hide it from the tray.
 - **Pins and retention:** pinned clips are kept forever; the rest are limited by count and age.
-- **Artificial intelligence, on your computer:** one switch finds screenshots by the words in them and clips by what they mean, in English, Portuguese or Spanish, and adds an assistant that rewrites, shortens, summarizes and translates text before you paste it. Optional, and nothing leaves your computer ([more](#artificial-intelligence)).
+- **Artificial intelligence, on your computer:** one switch finds screenshots by the words in them and clips by what they mean, across more than 100 languages, and adds an assistant that rewrites, shortens, summarizes and translates text before you paste it. Optional, and nothing leaves your computer ([more](#artificial-intelligence)).
 - **Updates itself:** Magpie looks for a newer signed release a few times a day and installs it when you say.
 - **Private by design:** copies that password managers mark as private are never saved, applications can be ignored, and capturing can be paused.
 
@@ -98,10 +98,10 @@ Your history stays in one file, `history.sqlite3`, in Magpie's data folder:
 
 Turn on **Artificial intelligence** in the settings and Magpie can:
 
-- **Find screenshots by the words in them:** it reads the text in every image you copy.
-- **Find clips by what they mean:** search in English, Portuguese or Spanish and find related clips in any of them, images included, below the literal matches.
+- **Find screenshots by the words in them:** it reads the text in every image you copy, in languages written in the Latin alphabet.
+- **Find clips by what they mean:** search in your own language and find related clips written in any other, images included, in one list with the literal matches. Your search is also translated to English, so it finds what is written in English word for word. The models understand more than 100 languages, the most widely spoken ones best.
 - **Rewrite before you paste:** in Edit before pasting, fix the writing, make a text more formal, friendlier or shorter, summarize it, or translate it to English, Portuguese or Spanish.
-- **Describe images:** each image gets a short description in all three languages, so searching finds it by what it shows.
+- **Describe images:** each image gets a short description in English, so searching finds it by what it shows, in any language.
 
 <p align="center">
   <img src="docs/media/search-meaning.png" alt="A search written in Portuguese finding an English message by what it means." width="49%">
