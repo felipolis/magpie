@@ -2616,7 +2616,7 @@ checksum = "fc04a4c58212d57930a24bf47d3fa87485264a3a054e9c10e042eb373573ad3c"
 
 [[package]]
 name = "magpie-ai"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "base64 0.23.1",
  "getrandom 0.3.4",
@@ -2634,7 +2634,7 @@ dependencies = [
 
 [[package]]
 name = "magpie-clipboard"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "clipboard-win",
  "image",
@@ -2655,7 +2655,7 @@ dependencies = [
 
 [[package]]
 name = "magpie-core"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "blake3",
  "image",
@@ -2671,7 +2671,7 @@ dependencies = [
 
 [[package]]
 name = "magpie-desktop"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "magpie-ai",
  "magpie-clipboard",
@@ -2697,7 +2697,7 @@ dependencies = [
 
 [[package]]
 name = "magpie-detect"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "base64 0.23.1",
  "regex",
@@ -2707,7 +2707,7 @@ dependencies = [
 
 [[package]]
 name = "magpie-models"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "flate2",
  "hex",
@@ -2725,7 +2725,7 @@ dependencies = [
 
 [[package]]
 name = "magpie-paste"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "enigo",
  "libc",
