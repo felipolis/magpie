@@ -83,6 +83,8 @@
   /* Motion */
   --duration-fast: 120ms;
   --duration-normal: 180ms;
+  /* One turn of a spinner. */
+  --duration-spin: 900ms;
   --ease-standard: cubic-bezier(0.2, 0, 0, 1);
   /* How far content travels as it appears. */
   --motion-rise: 0.25rem;
@@ -222,5 +224,7 @@
   :root {
     --duration-fast: 0ms;
     --duration-normal: 0ms;
+    /* Still turning, gently: it says work is going on. */
+    --duration-spin: 2.4s;
   }
 }

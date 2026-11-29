@@ -1,6 +1,6 @@
 //! Magpie's local AI, as the settings window and the popup use it.
 
-use magpie_core::{ClipFilter, ClipSummary};
+use magpie_core::ClipFilter;
 use tauri::{AppHandle, Manager};
 
 use crate::ai::{self, AiState, AiStatus};
@@ -42,13 +42,13 @@ pub(crate) async fn assist(
     off_runtime(move || ai::assist(&app, &instruction, &text)).await
 }
 
-/// Clips related by meaning to a search, best first.
+/// What a search finds through its English translation and by meaning.
 #[tauri::command]
 pub(crate) async fn search_by_meaning(
     app: AppHandle,
     search: String,
     filter: ClipFilter,
-) -> CommandResult<Vec<ClipSummary>> {
+) -> CommandResult<ai::MeaningMatches> {
     off_runtime(move || ai::search_by_meaning(&app, &search, filter)).await
 }
 

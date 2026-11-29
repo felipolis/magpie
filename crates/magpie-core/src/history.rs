@@ -1,6 +1,6 @@
 mod index;
 
-pub use index::{Relevance, VectorInput};
+pub use index::{PendingVector, Relevance, VectorInput, VectorSource};
 
 use std::path::{Path, PathBuf};
 

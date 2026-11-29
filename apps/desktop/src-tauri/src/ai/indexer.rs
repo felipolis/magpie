@@ -2,11 +2,15 @@
 //! describes them and makes the vectors of clips, newest first, a few at a
 //! time, so new copies are indexed within seconds and the old ones follow.
 
+use std::iter;
 use std::thread;
 use std::time::Duration;
 
 use magpie_ai::EMBEDDING_MODEL;
-use magpie_core::{ClipFilter, ClipId, ClipSummary, Relevance, VectorInput};
+use magpie_core::{
+    ClipFilter, ClipId, ClipQuery, ClipSummary, PendingVector, Relevance, VectorInput,
+};
+use serde::Serialize;
 use tauri::{AppHandle, Manager};
 
 use super::AiState;
@@ -16,20 +20,23 @@ use crate::state::HistoryState;
 
 /// Clips taken from the history at a time.
 const BATCH: u32 = 8;
-/// Images described at a time: a description takes seconds, and a rewrite
-/// the user asked for waits behind it.
+/// Images described at a time: a description takes seconds, and new copies
+/// are indexed between two of them.
 const DESCRIPTION_BATCH: u32 = 1;
 /// How long the indexer rests when there is nothing to do.
 const IDLE: Duration = Duration::from_secs(3);
 const THREAD_NAME: &str = "magpie-indexer";
 
-/// At most this many clips are offered as related by meaning.
+/// At most this many clips are found by meaning.
 const MEANING_LIMIT: usize = 5;
+/// At most this many clips are found by the words of a search translated.
+const TRANSLATED_LIMIT: u32 = 20;
 /// When a clip is related to a search. Measured on `EmbeddingGemma` 2: after
-/// removing what clips share, matches score 0.20 to 0.35 ("navio": a ship
-/// screenshot 0.24; "reunión de diseño": a design review note 0.35), while
-/// unrelated clips stay at 0.16 or below, so "cachorro" or a nonsense query
-/// relates nothing.
+/// removing what each kind of vector shares, matches score 0.20 to 0.45
+/// ("navio": a ship screenshot 0.24; "configurações": a settings screenshot,
+/// by its words, 0.30; "reunião com cliente": a note in Russian 0.43), while
+/// unrelated clips mostly stay at 0.16 or below, so "cachorro" or a nonsense
+/// query relates nothing.
 const RELEVANCE: Relevance = Relevance {
     min_similarity: 0.18,
     min_share_of_best: 0.5,
@@ -138,7 +145,7 @@ fn embed_clips(app: &AppHandle) -> usize {
         tracing::error!(%error, "clips to embed could not be listed");
         Vec::new()
     });
-    for (id, input) in &pending {
+    for PendingVector { id, source, input } in &pending {
         let vector = {
             let mut embedder = state.embedder();
             let Some(embedder) = embedder.as_mut() else {
@@ -154,10 +161,10 @@ fn embed_clips(app: &AppHandle) -> usize {
         let vector = vector
             .inspect_err(|error| tracing::warn!(%error, %id, "a clip could not be embedded"))
             .unwrap_or_default();
-        let saved = app
-            .state::<HistoryState>()
-            .lock()
-            .set_vector(*id, EMBEDDING_MODEL, &vector);
+        let saved =
+            app.state::<HistoryState>()
+                .lock()
+                .set_vector(*id, *source, EMBEDDING_MODEL, &vector);
         if let Err(error) = saved {
             tracing::error!(%error, %id, "a clip's vector could not be saved");
         }
@@ -174,27 +181,66 @@ fn image_of(app: &AppHandle, id: ClipId) -> Option<Vec<u8>> {
         .flatten()
 }
 
-/// The clips closest in meaning to what the user typed, best first.
+/// What a search finds beyond its own words.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct MeaningMatches {
+    /// Clips with every word of the search translated to English (image
+    /// descriptions are in English), most recent first; empty when the
+    /// search is English already.
+    translated: Vec<ClipSummary>,
+    /// Clips related by meaning to the search or to its translation,
+    /// closest first.
+    related: Vec<ClipSummary>,
+}
+
+/// The clips a search finds through its English translation and by
+/// meaning.
 ///
 /// # Errors
 /// Fails when search by meaning is not ready or the model fails.
 pub(crate) fn search_by_meaning(
     app: &AppHandle,
-    query: &str,
+    search: &str,
     filter: ClipFilter,
-) -> CommandResult<Vec<ClipSummary>> {
-    let vector = {
-        let state = app.state::<AiState>();
+) -> CommandResult<MeaningMatches> {
+    let state = app.state::<AiState>();
+    let english = state.english_search(search);
+    let vectors = {
         let mut embedder = state.embedder();
         let embedder = embedder.as_mut().ok_or(CommandError::MeaningNotReady)?;
-        embedder.query(query)?
+        iter::once(search)
+            .chain(english.as_deref())
+            .map(|query| embedder.query(query))
+            .collect::<Result<Vec<_>, _>>()?
     };
-    let related = app.state::<HistoryState>().lock().similar(
-        EMBEDDING_MODEL,
-        &vector,
-        filter,
-        MEANING_LIMIT,
-        RELEVANCE,
-    )?;
-    Ok(related.into_iter().map(|(clip, _)| clip).collect())
+    let history = app.state::<HistoryState>();
+    let history = history.lock();
+    // A clip related to both the search and its translation counts by the
+    // closer of the two.
+    let mut related: Vec<(ClipSummary, f32)> = Vec::new();
+    for vector in &vectors {
+        for (clip, similarity) in
+            history.similar(EMBEDDING_MODEL, vector, filter, MEANING_LIMIT, RELEVANCE)?
+        {
+            match related.iter_mut().find(|(listed, _)| listed.id == clip.id) {
+                Some((_, best)) => *best = best.max(similarity),
+                None => related.push((clip, similarity)),
+            }
+        }
+    }
+    related.sort_by(|first, second| second.1.total_cmp(&first.1));
+    related.truncate(MEANING_LIMIT);
+    let translated = match english {
+        Some(english) => history.list(&ClipQuery {
+            search: english,
+            filter,
+            ..ClipQuery::first_page(TRANSLATED_LIMIT)
+        })?,
+        None => Vec::new(),
+    };
+    Ok(MeaningMatches {
+        translated,
+        related: related.into_iter().map(|(clip, _)| clip).collect(),
+    })
 }

@@ -1,9 +1,14 @@
 <script lang="ts">
   import emptyHistory from '$brand/illustrations/empty-history.png';
   import noResults from '$brand/illustrations/no-results.png';
+  import Spinner from '$lib/ui/Spinner.svelte';
 
-  /** `history` when nothing was copied yet; `search` when nothing matches. */
-  let { reason }: { reason: 'history' | 'search' } = $props();
+  /**
+   * `history` when nothing was copied yet; `search` when nothing matches;
+   * `searching` while nothing matches word for word but a search by meaning
+   * is still going on.
+   */
+  let { reason }: { reason: 'history' | 'search' | 'searching' } = $props();
 
   const CONTENT = {
     history: {
@@ -16,13 +21,24 @@
       headline: 'Nothing matches',
       message: 'Try other words, or another filter.',
     },
+    searching: {
+      image: null,
+      headline: 'Searching…',
+      message: 'Looking for clips by what they mean.',
+    },
   } as const;
 
   const content = $derived(CONTENT[reason]);
 </script>
 
 <div class="empty" role="status">
-  <img src={content.image} alt="" draggable="false" />
+  {#if content.image}
+    <img src={content.image} alt="" draggable="false" />
+  {:else}
+    <span class="working">
+      <Spinner />
+    </span>
+  {/if}
   <p class="headline">{content.headline}</p>
   <p class="message">{content.message}</p>
 </div>
@@ -56,6 +72,14 @@
        would cut off a bird that reaches into a corner. */
     background: radial-gradient(closest-side, var(--color-illustration-halo), transparent);
     object-fit: contain;
+  }
+
+  .working {
+    --icon-size: var(--size-icon-lg);
+
+    display: inline-flex;
+    margin-bottom: var(--space-2);
+    color: var(--color-accent);
   }
 
   p {

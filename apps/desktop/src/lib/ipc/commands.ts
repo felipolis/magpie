@@ -12,6 +12,7 @@ import type {
   ClipId,
   ClipQuery,
   ClipSummary,
+  MeaningMatches,
   Settings,
   SettingsView,
   SourceSummary,
@@ -119,8 +120,8 @@ export function assist(instruction: string, text: string): Promise<string> {
   return invoke('assist', { instruction, text });
 }
 
-/** Clips related by meaning to a search, best first. */
-export function searchByMeaning(search: string, filter: ClipFilter): Promise<ClipSummary[]> {
+/** What a search finds through its English translation and by meaning. */
+export function searchByMeaning(search: string, filter: ClipFilter): Promise<MeaningMatches> {
   return invoke('search_by_meaning', { search, filter });
 }
 

@@ -21,7 +21,9 @@ pub use clip::{
     ClipDetail, ClipId, ClipKind, ClipSummary, FileEntry, ImageSize, SourceId, SourceSummary,
 };
 pub use error::{Error, Result};
-pub use history::{History, RecordOutcome, Relevance, SkipReason, VectorInput};
+pub use history::{
+    History, PendingVector, RecordOutcome, Relevance, SkipReason, VectorInput, VectorSource,
+};
 pub use magpie_detect::{ContentType, Sensitive};
 pub use query::{ClipFilter, ClipQuery};
 pub use settings::{

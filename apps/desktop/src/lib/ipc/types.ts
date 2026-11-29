@@ -100,6 +100,14 @@ export interface ClipDetail extends ClipSummary {
   imageDescription: string | null;
 }
 
+/** What a search finds beyond its own words (`ai::MeaningMatches`). */
+export interface MeaningMatches {
+  /** Clips with every word of the search translated to English, newest first. */
+  translated: ClipSummary[];
+  /** Clips related by meaning to the search or its translation, closest first. */
+  related: ClipSummary[];
+}
+
 /** `magpie_core::PickAction` */
 export type PickAction = 'paste' | 'copy';
 

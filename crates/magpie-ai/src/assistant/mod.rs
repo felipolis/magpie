@@ -19,8 +19,12 @@ use serde_json::{Value, json};
 use crate::error::{Error, Result};
 
 const HOST: &str = "127.0.0.1";
-/// Tokens of context: room for a long clip and its rewrite.
-const CONTEXT_TOKENS: &str = "8192";
+/// Tokens of context, shared by the requests running at once: room for a
+/// long clip and its rewrite, and a short search beside it.
+const CONTEXT_TOKENS: &str = "9216";
+/// Requests answered at once, so a search is never stuck behind the
+/// description of an image.
+const PARALLEL_REQUESTS: &str = "2";
 /// Clips longer than this are too long to rewrite in one go.
 pub const MAX_TEXT_CHARS: usize = 12_000;
 /// Tokens an image may take; enough to describe it, Gemma 4 allows up to 1120.
@@ -36,8 +40,10 @@ const KEY_BYTES: usize = 32;
 const TEMPERATURE: f64 = 0.3;
 const TOP_P: f64 = 0.95;
 const TOP_K: u32 = 64;
-/// Room for the description in three languages.
-const DESCRIPTION_TOKENS: u32 = 300;
+/// Room for a description of one or two sentences.
+const DESCRIPTION_TOKENS: u32 = 128;
+/// Room for a search, translated.
+const SEARCH_TOKENS: u32 = 32;
 /// A rewrite may be longer than its text, but not without bound.
 const MIN_REWRITE_TOKENS: usize = 256;
 
@@ -45,12 +51,17 @@ const REWRITE_SYSTEM: &str = "You rewrite the user's text exactly as the instruc
 Reply with the rewritten text only: no introduction, quotes, notes or explanations. \
 Keep the text's language unless the instruction asks for a translation, and keep its \
 formatting, names, numbers and links.";
-/// Searching finds an image by the words of its description, so it is
-/// written in each language Magpie supports; the first line is shown.
-const DESCRIBE_PROMPT: &str = "Describe this image in one or two short sentences, for \
-finding it later by searching: say what it shows and the most important visible text. \
-Write the description three times, each on its own line and without labels: first in \
-English, then in Brazilian Portuguese, then in Spanish. Reply with those three lines only.";
+/// In English: a search in another language is translated to English too.
+const DESCRIBE_PROMPT: &str = "Describe this image in English, in one or two short \
+sentences, for finding it later by searching: say what it shows and the most important \
+visible text. Reply with the description only.";
+/// Short words often exist in several languages; the example keeps the
+/// model from taking a Portuguese one for English.
+const TRANSLATE_SYSTEM: &str = "You translate search queries, written in any language, to \
+English. Words that look English may be from another language: Portuguese \"trem\" is \
+\"train\". Reply with the English query only, as short as the original: no quotes, notes \
+or alternatives. If the query is already in English, or is a name, code or number, reply \
+with it unchanged.";
 
 /// The running server, stopped when dropped.
 #[derive(Debug)]
@@ -83,7 +94,14 @@ impl Assistant {
             .arg("--mmproj")
             .arg(projector)
             .args(["--host", HOST, "--port", &port.to_string()])
-            .args(["--ctx-size", CONTEXT_TOKENS, "--parallel", "1"])
+            .args([
+                "--ctx-size",
+                CONTEXT_TOKENS,
+                "--parallel",
+                PARALLEL_REQUESTS,
+            ])
+            // One pool of context for every request, not a slice each.
+            .arg("--kv-unified")
             .args(["--threads", &threads])
             .args(["--image-max-tokens", IMAGE_TOKENS])
             // Gemma 4 thinks before answering by default: slow, and not needed.
@@ -163,7 +181,26 @@ impl Assistant {
                 { "role": "user", "content": format!("{instruction}\n\nText:\n{text}") },
             ]),
             max_tokens,
+            TEMPERATURE,
         )
+    }
+
+    /// A search query in English: translated, or as it was when it already
+    /// is English, a name or a number.
+    ///
+    /// # Errors
+    /// Fails when the server fails.
+    pub fn translate_search(&self, query: &str) -> Result<String> {
+        let answer = self.chat(
+            &json!([
+                { "role": "system", "content": TRANSLATE_SYSTEM },
+                { "role": "user", "content": query },
+            ]),
+            SEARCH_TOKENS as usize,
+            // The most likely translation, the same every time.
+            0.0,
+        )?;
+        Ok(answer.lines().next().unwrap_or_default().trim().to_owned())
     }
 
     /// A short description of an encoded image, for search.
@@ -182,14 +219,15 @@ impl Assistant {
                 ],
             }]),
             DESCRIPTION_TOKENS as usize,
+            TEMPERATURE,
         )
     }
 
-    fn chat(&self, messages: &Value, max_tokens: usize) -> Result<String> {
+    fn chat(&self, messages: &Value, max_tokens: usize, temperature: f64) -> Result<String> {
         let body = json!({
             "messages": messages,
             "stream": false,
-            "temperature": TEMPERATURE,
+            "temperature": temperature,
             "top_p": TOP_P,
             "top_k": TOP_K,
             "max_tokens": max_tokens,

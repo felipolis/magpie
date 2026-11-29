@@ -290,6 +290,7 @@
         value={browser.search}
         listId={LIST_ID}
         activeOptionId={browser.selectedId === null ? null : optionId(browser.selectedId)}
+        busy={browser.searchingFurther && browser.clips.length > 0}
         oninput={(search) => {
           void browser.setSearch(search);
         }}
@@ -301,12 +302,13 @@
         }}
       />
       {#if browser.loaded && browser.clips.length === 0}
-        <EmptyState reason={narrowed ? 'search' : 'history'} />
+        <EmptyState
+          reason={browser.searchingFurther ? 'searching' : narrowed ? 'search' : 'history'}
+        />
       {:else}
         <ClipList
           id={LIST_ID}
           clips={browser.clips}
-          relatedFrom={browser.relatedFrom}
           selectedId={browser.selectedId}
           {now}
           {primaryAction}

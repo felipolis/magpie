@@ -54,8 +54,11 @@ function fakeApi(clips: ClipSummary[]) {
     pasteClip: vi.fn(() => Promise.resolve()),
     copyText: vi.fn(() => Promise.resolve()),
     pasteText: vi.fn(() => Promise.resolve()),
+    translated: [] as ClipSummary[],
     related: [] as ClipSummary[],
-    searchByMeaning: vi.fn(() => Promise.resolve(api.related)),
+    searchByMeaning: vi.fn(() =>
+      Promise.resolve({ translated: api.translated, related: api.related }),
+    ),
     setClipPinned: vi.fn(() => Promise.resolve()),
     deleteClip: vi.fn((id: ClipId) => {
       api.clips = api.clips.filter((candidate) => candidate.id !== id);
@@ -191,17 +194,100 @@ describe('HistoryBrowser', () => {
     expect(api.copyText).toHaveBeenCalledWith('converted');
   });
 
-  it('adds clips related by meaning after every literal match', async () => {
-    const api = fakeApi([clip(1, 'apple pie'), clip(2, 'banana bread')]);
-    api.related = [clip(1, 'apple pie'), clip(3, 'cherry tart')];
+  it('merges the clips related by meaning into one list, and selects its top', async () => {
+    const api = fakeApi([clip(1, 'apple pie'), clip(2, 'apple cider'), clip(4, 'banana bread')]);
+    api.related = [clip(2, 'apple cider'), clip(3, 'cherry tart')];
     const browser = new HistoryBrowser(api, { meaningDelayMs: 0 });
     browser.meaningReady = true;
 
     await browser.setSearch('apple');
 
-    expect(browser.clips.map((summary) => summary.id)).toEqual([1, 3]);
-    expect(browser.relatedFrom).toBe(1);
+    expect(browser.clips.map((summary) => summary.id)).toEqual([2, 1, 3]);
+    expect(browser.selectedId).toBe(2);
     expect(api.searchByMeaning).toHaveBeenCalledWith('apple', 'all');
+  });
+
+  it('lists the clips found through the translation of a search', async () => {
+    const api = fakeApi([clip(1, 'navio pirata'), clip(2, 'a ship at sea')]);
+    api.translated = [clip(2, 'a ship at sea')];
+    api.related = [clip(2, 'a ship at sea'), clip(3, 'a fishing boat')];
+    const browser = new HistoryBrowser(api, { meaningDelayMs: 0 });
+    browser.meaningReady = true;
+
+    await browser.setSearch('navio');
+
+    expect(browser.clips.map((summary) => summary.id)).toEqual([2, 1, 3]);
+    expect(browser.selectedId).toBe(2);
+  });
+
+  it('keeps a moved selection when the clips related by meaning arrive', async () => {
+    const api = fakeApi([clip(1, 'apple pie'), clip(2, 'apple cider')]);
+    let release: () => void = () => undefined;
+    api.searchByMeaning.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          release = () => {
+            resolve({ translated: [], related: [clip(3, 'cherry tart')] });
+          };
+        }),
+    );
+    const browser = new HistoryBrowser(api, { meaningDelayMs: 0 });
+    browser.meaningReady = true;
+
+    const searching = browser.setSearch('apple');
+    await vi.waitFor(() => {
+      expect(api.searchByMeaning).toHaveBeenCalled();
+    });
+    await browser.select(2);
+    release();
+    await searching;
+
+    expect(browser.clips.map((summary) => summary.id)).toEqual([1, 3, 2]);
+    expect(browser.selectedId).toBe(2);
+  });
+
+  it('lists a clip once when a later page matches what meaning already found', async () => {
+    const api = fakeApi(ids(PAGE_SIZE + 5));
+    api.related = [clip(PAGE_SIZE + 3)];
+    const browser = new HistoryBrowser(api, { meaningDelayMs: 0 });
+    browser.meaningReady = true;
+    await browser.setSearch('clip');
+    expect(browser.clips[1]?.id).toBe(PAGE_SIZE + 3);
+
+    await browser.loadMore();
+
+    expect(browser.clips).toHaveLength(PAGE_SIZE + 5);
+    expect(browser.hasMore).toBe(false);
+  });
+
+  it('says it is still searching until the search by meaning answers', async () => {
+    const api = fakeApi([clip(1, 'apple pie')]);
+    let release: () => void = () => undefined;
+    api.searchByMeaning.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          release = () => {
+            resolve({ translated: [], related: [clip(3, 'cherry tart')] });
+          };
+        }),
+    );
+    const browser = new HistoryBrowser(api, { meaningDelayMs: 0 });
+    browser.meaningReady = true;
+
+    const searching = browser.setSearch('cherry');
+    await vi.waitFor(() => {
+      expect(api.searchByMeaning).toHaveBeenCalled();
+    });
+    expect(browser.searchingFurther).toBe(true);
+    expect(browser.clips).toEqual([]);
+
+    release();
+    await searching;
+    expect(browser.searchingFurther).toBe(false);
+    expect(browser.clips.map((summary) => summary.id)).toEqual([3]);
+
+    await browser.reload();
+    expect(browser.searchingFurther).toBe(false);
   });
 
   it('looks up nothing by meaning when it is off or the search is short', async () => {
@@ -214,7 +300,8 @@ describe('HistoryBrowser', () => {
     await browser.setSearch('ap');
 
     expect(api.searchByMeaning).not.toHaveBeenCalled();
-    expect(browser.relatedFrom).toBeNull();
+    expect(browser.clips.map((summary) => summary.id)).toEqual([1]);
+    expect(browser.searchingFurther).toBe(false);
   });
 
   it('pins the selected clip', async () => {

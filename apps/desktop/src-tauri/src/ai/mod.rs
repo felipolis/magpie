@@ -6,6 +6,7 @@
 //! deleting the files frees the space and forgets what the models found.
 
 mod indexer;
+mod translations;
 
 use std::fs;
 use std::path::Path;
@@ -22,8 +23,9 @@ use crate::commands;
 use crate::error::{CommandError, CommandResult};
 use crate::events;
 use crate::state::HistoryState;
+use translations::Translations;
 
-pub(crate) use indexer::search_by_meaning;
+pub(crate) use indexer::{MeaningMatches, search_by_meaning};
 
 /// The folder for models, inside the app's local (not roaming) data folder:
 /// gigabytes that must never travel with a roaming profile.
@@ -88,8 +90,11 @@ pub(crate) struct AiState {
     /// holds up a search.
     reader: Mutex<Option<ImageReader>>,
     embedder: Mutex<Option<Embedder>>,
-    /// The running assistant server.
-    assistant: Mutex<Option<Assistant>>,
+    /// The running assistant server, shared so no request holds the lock:
+    /// the server answers several at once.
+    assistant: Mutex<Option<Arc<Assistant>>>,
+    /// Searches already translated to English.
+    translations: Mutex<Translations>,
     phase: Mutex<Phase>,
     problem: Mutex<Option<String>>,
     /// Stops a download when local AI is turned off meanwhile.
@@ -123,6 +128,7 @@ impl AiState {
             reader: Mutex::default(),
             embedder: Mutex::default(),
             assistant: Mutex::default(),
+            translations: Mutex::default(),
             phase: Mutex::new(Phase::Off),
             problem: Mutex::default(),
             cancel: Mutex::default(),
@@ -137,8 +143,37 @@ impl AiState {
         lock(&self.embedder)
     }
 
-    pub(crate) fn assistant(&self) -> MutexGuard<'_, Option<Assistant>> {
-        lock(&self.assistant)
+    pub(crate) fn assistant(&self) -> Option<Arc<Assistant>> {
+        lock(&self.assistant).clone()
+    }
+
+    /// Replaces the running assistant. The server of the one replaced stops
+    /// once the requests it is answering end.
+    fn set_assistant(&self, assistant: Option<Assistant>) {
+        *lock(&self.assistant) = assistant.map(Arc::new);
+    }
+
+    /// The search in English, when the assistant is running and the search
+    /// is not English already.
+    pub(crate) fn english_search(&self, search: &str) -> Option<String> {
+        let search = search.trim();
+        let english = self.translation(search)?;
+        (!english.is_empty() && english.to_lowercase() != search.to_lowercase()).then_some(english)
+    }
+
+    /// A search translated to English by the assistant, remembered after the
+    /// first time.
+    fn translation(&self, search: &str) -> Option<String> {
+        if let Some(english) = lock(&self.translations).get(search) {
+            return Some(english.to_owned());
+        }
+        let english = self
+            .assistant()?
+            .translate_search(search)
+            .inspect_err(|error| tracing::warn!(%error, "a search could not be translated"))
+            .ok()?;
+        lock(&self.translations).insert(search.to_owned(), english.clone());
+        Some(english)
     }
 
     /// Every file local AI needs on this computer, or `None` where a runtime
@@ -231,7 +266,7 @@ pub(crate) fn delete_files(app: &AppHandle) -> CommandResult<()> {
 /// Stops the assistant server as Magpie quits, where no job object ties it
 /// to Magpie.
 pub(crate) fn stop(app: &AppHandle) {
-    *app.state::<AiState>().assistant() = None;
+    app.state::<AiState>().set_assistant(None);
 }
 
 /// Rewrites a text as the instruction says, with the running assistant.
@@ -240,8 +275,7 @@ pub(crate) fn stop(app: &AppHandle) {
 /// Fails when the assistant is not ready or it fails.
 pub(crate) fn assist(app: &AppHandle, instruction: &str, text: &str) -> CommandResult<String> {
     let state = app.state::<AiState>();
-    let assistant = state.assistant();
-    let assistant = assistant.as_ref().ok_or(CommandError::AssistantNotReady)?;
+    let assistant = state.assistant().ok_or(CommandError::AssistantNotReady)?;
     Ok(assistant.rewrite(instruction, text)?)
 }
 
@@ -362,7 +396,7 @@ fn open(state: &AiState, feature: Feature) -> Result<(), String> {
                 .ok_or("The assistant is not available for this computer.")?;
             let assistant = Assistant::start(&server, &path(model), &path(projector))
                 .map_err(|error| runtime_hint(&format!("The assistant: {error}")))?;
-            *state.assistant() = Some(assistant);
+            state.set_assistant(Some(assistant));
         }
     }
     Ok(())
@@ -400,8 +434,7 @@ fn deactivate(app: &AppHandle) {
     }
     *state.reader() = None;
     *state.embedder() = None;
-    // Dropping the assistant stops its server.
-    *state.assistant() = None;
+    state.set_assistant(None);
     *lock(&state.problem) = None;
     set_phase(app, Phase::Off);
 }

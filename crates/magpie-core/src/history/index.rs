@@ -8,7 +8,7 @@ use crate::history::History;
 use crate::query::ClipFilter;
 use crate::storage::{clips, index};
 
-pub use crate::storage::index::{Relevance, VectorInput};
+pub use crate::storage::index::{PendingVector, Relevance, VectorInput, VectorSource};
 
 impl History {
     /// Image clips whose text has not been read yet, most recent first.
@@ -89,22 +89,29 @@ impl History {
         Ok(())
     }
 
-    /// Clips that have no vector from `model` yet, most recent first, with
-    /// what to give the model for each. Only images and texts of three words
-    /// or more get one; secrets never do.
+    /// The vectors clips are missing from `model`, most recent clip first,
+    /// with what to give the model for each. Images and texts of three words
+    /// or more get one of their content, and images with words found in them
+    /// one of those words too; secrets never get any.
     ///
     /// # Errors
     /// Fails when the database cannot be read.
-    pub fn without_vector(&self, model: &str, limit: u32) -> Result<Vec<(ClipId, VectorInput)>> {
+    pub fn without_vector(&self, model: &str, limit: u32) -> Result<Vec<PendingVector>> {
         index::without_vector(self.connection(), model, limit)
     }
 
-    /// Stores a clip's vector. It must be of unit length.
+    /// Stores a clip's vector made from `source`. It must be of unit length.
     ///
     /// # Errors
     /// Fails when the database cannot be written.
-    pub fn set_vector(&mut self, id: ClipId, model: &str, vector: &[f32]) -> Result<()> {
-        index::set_vector(self.connection(), id, model, vector)
+    pub fn set_vector(
+        &mut self,
+        id: ClipId,
+        source: VectorSource,
+        model: &str,
+        vector: &[f32],
+    ) -> Result<()> {
+        index::set_vector(self.connection(), id, source, model, vector)
     }
 
     /// Forgets every vector.
@@ -211,7 +218,9 @@ mod tests {
     /// A text clip with a vector.
     fn embedded(history: &mut History, name: &str, vector: [f32; 3]) -> ClipId {
         let id = text(history, name);
-        history.set_vector(id, MODEL, &unit(vector)).unwrap();
+        history
+            .set_vector(id, VectorSource::Content, MODEL, &unit(vector))
+            .unwrap();
         id
     }
 
@@ -286,7 +295,7 @@ mod tests {
             .without_vector(MODEL, LIMIT)
             .unwrap()
             .into_iter()
-            .map(|(id, _)| id)
+            .map(|pending| pending.id)
             .collect();
 
         assert_eq!(pending, [picture, note]);
@@ -303,7 +312,7 @@ mod tests {
             .without_vector(MODEL, LIMIT)
             .unwrap()
             .into_iter()
-            .map(|(id, _)| id)
+            .map(|pending| pending.id)
             .collect();
 
         assert_eq!(pending, [sentence]);
@@ -320,10 +329,100 @@ mod tests {
             .without_vector(MODEL, LIMIT)
             .unwrap()
             .into_iter()
-            .map(|(id, _)| id)
+            .map(|pending| pending.id)
             .collect();
 
         assert_eq!(pending, [code]);
+    }
+
+    #[test]
+    fn sentences_written_without_spaces_get_a_vector() {
+        let mut history = history();
+        let japanese = text(&mut history, "来週の東京出張のホテルを予約しました");
+        text(&mut history, "OK");
+
+        let pending: Vec<ClipId> = history
+            .without_vector(MODEL, LIMIT)
+            .unwrap()
+            .into_iter()
+            .map(|pending| pending.id)
+            .collect();
+
+        assert_eq!(pending, [japanese]);
+    }
+
+    #[test]
+    fn the_words_of_an_image_get_a_vector_made_again_when_they_change() {
+        let mut history = history();
+        let picture = image(&mut history);
+        history
+            .set_vector(
+                picture,
+                VectorSource::Content,
+                MODEL,
+                &unit([1.0, 0.0, 0.0]),
+            )
+            .unwrap();
+        assert_eq!(history.without_vector(MODEL, LIMIT).unwrap(), []);
+
+        history
+            .set_image_text(picture, "Gate 12 boarding at 7:40")
+            .unwrap();
+        let words = |text: &str| PendingVector {
+            id: picture,
+            source: VectorSource::ImageWords,
+            input: VectorInput::Text(text.to_owned()),
+        };
+        assert_eq!(
+            history.without_vector(MODEL, LIMIT).unwrap(),
+            [words("Gate 12 boarding at 7:40")]
+        );
+
+        history
+            .set_vector(
+                picture,
+                VectorSource::ImageWords,
+                MODEL,
+                &unit([0.0, 1.0, 0.0]),
+            )
+            .unwrap();
+        assert_eq!(history.without_vector(MODEL, LIMIT).unwrap(), []);
+
+        history
+            .set_image_description(picture, "A boarding pass for a flight to Lisbon.")
+            .unwrap();
+        assert_eq!(
+            history.without_vector(MODEL, LIMIT).unwrap(),
+            [words(
+                "Gate 12 boarding at 7:40\nA boarding pass for a flight to Lisbon."
+            )]
+        );
+    }
+
+    #[test]
+    fn an_image_is_found_by_the_closer_of_its_vectors() {
+        let mut history = history();
+        let picture = image(&mut history);
+        history
+            .set_vector(
+                picture,
+                VectorSource::Content,
+                MODEL,
+                &unit([0.0, 0.2, 1.0]),
+            )
+            .unwrap();
+        history
+            .set_vector(
+                picture,
+                VectorSource::ImageWords,
+                MODEL,
+                &unit([1.0, 0.1, 0.0]),
+            )
+            .unwrap();
+        embedded(&mut history, "the invoice for May", [0.0, 1.0, 0.1]);
+        embedded(&mut history, "rain all week long", [0.1, 0.0, 1.0]);
+
+        assert_eq!(similar_ids(&history, [1.0, 0.0, 0.0]), [picture]);
     }
 
     #[test]
@@ -337,7 +436,7 @@ mod tests {
         let pending = history.without_vector(MODEL, LIMIT).unwrap();
 
         assert_eq!(pending.len(), 1);
-        assert_eq!(pending[0].0, sentence);
+        assert_eq!(pending[0].id, sentence);
     }
 
     #[test]
@@ -362,10 +461,18 @@ mod tests {
 
         let pending = history.without_vector(MODEL, LIMIT).unwrap();
 
-        assert!(matches!(&pending[0], (id, VectorInput::Image(_)) if *id == picture));
+        assert!(matches!(
+            &pending[0],
+            PendingVector { id, source: VectorSource::Content, input: VectorInput::Image(_) }
+                if *id == picture
+        ));
         assert_eq!(
             pending[1],
-            (note, VectorInput::Text("Lunch with Ana".to_owned()))
+            PendingVector {
+                id: note,
+                source: VectorSource::Content,
+                input: VectorInput::Text("Lunch with Ana".to_owned()),
+            }
         );
     }
 
@@ -412,7 +519,12 @@ mod tests {
         let mut history = history();
         let id = text(&mut history, "my dog loves long walks");
         history
-            .set_vector(id, "old-model", &unit([1.0, 0.0, 0.0]))
+            .set_vector(
+                id,
+                VectorSource::Content,
+                "old-model",
+                &unit([1.0, 0.0, 0.0]),
+            )
             .unwrap();
 
         assert_eq!(history.without_vector(MODEL, LIMIT).unwrap().len(), 1);
@@ -424,7 +536,7 @@ mod tests {
         let mut history = history();
         let id = text(&mut history, "my dog loves long walks");
         history
-            .set_vector(id, MODEL, &unit([1.0, 0.0, 0.0]))
+            .set_vector(id, VectorSource::Content, MODEL, &unit([1.0, 0.0, 0.0]))
             .unwrap();
 
         history.forget_vectors().unwrap();

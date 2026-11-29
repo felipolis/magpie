@@ -43,7 +43,7 @@
   const actions = $derived(hidden ? [] : clipActions(clip));
   /** Only the whole text can be edited; a cut one would paste the cut. */
   const editable = $derived(!hidden && clip.text !== null && !clip.textTruncated);
-  /** The description comes in three languages, one per line; the first is shown. */
+  /** Its first line: older descriptions repeat it in Portuguese and Spanish below. */
   const description = $derived(clip.imageDescription?.split('\n')[0]?.trim() ?? null);
   /** Typed previews need the whole text; a cut one is shown as text. */
   const typed = $derived(clip.kind === 'text' && !clip.textTruncated ? clip.contentType : null);

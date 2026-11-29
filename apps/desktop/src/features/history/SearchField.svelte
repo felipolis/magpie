@@ -1,17 +1,28 @@
 <script lang="ts">
   import Search from '@lucide/svelte/icons/search';
 
+  import Spinner from '$lib/ui/Spinner.svelte';
+
   interface Props {
     value: string;
     /** The id of the list the field drives, for screen readers. */
     listId: string;
     /** The id of the highlighted option in that list. */
     activeOptionId: string | null;
+    /** Whether more matches may still arrive for this search. */
+    busy?: boolean;
     oninput: (value: string) => void;
     input?: HTMLInputElement | undefined;
   }
 
-  let { value, listId, activeOptionId, oninput, input = $bindable() }: Props = $props();
+  let {
+    value,
+    listId,
+    activeOptionId,
+    busy = false,
+    oninput,
+    input = $bindable(),
+  }: Props = $props();
 </script>
 
 <label class="search">
@@ -33,6 +44,11 @@
       oninput(event.currentTarget.value);
     }}
   />
+  {#if busy}
+    <span class="busy" title="Searching further">
+      <Spinner />
+    </span>
+  {/if}
 </label>
 
 <style>
@@ -72,6 +88,11 @@
   }
 
   input::placeholder {
+    color: var(--color-text-subtle);
+  }
+
+  .busy {
+    display: inline-flex;
     color: var(--color-text-subtle);
   }
 

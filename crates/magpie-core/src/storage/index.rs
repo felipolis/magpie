@@ -1,6 +1,8 @@
 //! What local models found in clips: text read from images and vectors for
 //! search by meaning.
 
+use std::collections::HashMap;
+
 use rusqlite::types::Value;
 use rusqlite::{Connection, named_params, params_from_iter};
 
@@ -15,12 +17,16 @@ use crate::storage::clips::push_filter;
 const F32_BYTES: usize = size_of::<f32>();
 /// Vectors shorter than this are taken as having no direction at all.
 const MIN_LENGTH: f32 = 1e-6;
+/// The fewest words a text needs to get a vector.
+const MIN_WORDS: u32 = 3;
 
 /// The clips whose meaning a vector captures, as a condition on `clips AS c`
 /// joined with `clip_search AS s`: images, and texts of three words or more
 /// that say something. A greeting, a bare link or a single value (a phone
 /// number, a calculation) carries too little meaning, and its vector comes
 /// out close to any query; searching finds those by their words instead.
+/// Words are counted by Unicode's rules, so a sentence in Chinese or
+/// Japanese, written without spaces, counts too.
 fn meaningful() -> String {
     let saying: Vec<String> = ContentType::ALL
         .into_iter()
@@ -30,8 +36,7 @@ fn meaningful() -> String {
     format!(
         "(c.kind = 'image' OR (c.kind = 'text'
             AND (c.content_type IS NULL OR c.content_type IN ({}))
-            AND length(trim(s.content))
-                - length(replace(replace(trim(s.content), ' ', ''), char(10), '')) >= 2))",
+            AND word_count(s.content) >= {MIN_WORDS}))",
         saying.join(", ")
     )
 }
@@ -40,9 +45,10 @@ fn meaningful() -> String {
 ///
 /// Embedding models put every vector near a shared direction, so raw
 /// similarities all look alike and a few generic clips seem close to any
-/// query. Similarities are therefore taken after removing what the clips
-/// searched have in common (their mean vector), which leaves what sets each
-/// one apart.
+/// query. Similarities are therefore taken after removing what the vectors
+/// searched have in common (their mean), which leaves what sets each one
+/// apart. Vectors made from images and from text sit in different regions,
+/// so each kind is measured against its own mean.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Relevance {
     /// The least similarity, after that correction, a related clip has.
@@ -56,6 +62,34 @@ pub struct Relevance {
 pub enum VectorInput {
     Text(String),
     Image(Vec<u8>),
+}
+
+/// What a vector is made from. A clip has at most one of each.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum VectorSource {
+    /// The clip itself: its text, or its image.
+    Content,
+    /// The words found in an image: the text read from it and its
+    /// description. Through them, a search in any language finds what an
+    /// image says better than through the image alone.
+    ImageWords,
+}
+
+impl VectorSource {
+    fn as_str(self) -> &'static str {
+        match self {
+            Self::Content => "content",
+            Self::ImageWords => "image_words",
+        }
+    }
+}
+
+/// A vector a clip is missing, and what to give the model to make it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PendingVector {
+    pub id: ClipId,
+    pub source: VectorSource,
+    pub input: VectorInput,
 }
 
 /// Image clips not read yet, most recent first.
@@ -115,20 +149,29 @@ pub(crate) fn forget_image_descriptions(connection: &Connection) -> Result<()> {
 }
 
 /// Rebuilds the search entry of images from what is known of them: the text
-/// read from them and their description.
+/// read from them and their description. The vector of their words no
+/// longer matches, so it is made again.
 fn refresh_image_search(
     connection: &Connection,
     condition: &str,
     parameters: &[(&str, &dyn rusqlite::ToSql)],
 ) -> Result<()> {
+    let images = format!("SELECT c.id FROM clips AS c WHERE c.kind = 'image' AND {condition}");
     connection.execute(
         &format!(
             "UPDATE clip_search SET content = (
-                 SELECT trim(coalesce(c.image_text, '') || char(10) || coalesce(c.image_description, ''))
+                 SELECT trim(
+                     coalesce(c.image_text, '') || char(10) || coalesce(c.image_description, ''),
+                     ' ' || char(10)
+                 )
                  FROM clips AS c WHERE c.id = clip_search.rowid
              )
-             WHERE rowid IN (SELECT c.id FROM clips AS c WHERE c.kind = 'image' AND {condition})"
+             WHERE rowid IN ({images})"
         ),
+        parameters,
+    )?;
+    connection.execute(
+        &format!("DELETE FROM clip_vectors WHERE source = 'image_words' AND clip_id IN ({images})"),
         parameters,
     )?;
     Ok(())
@@ -155,34 +198,59 @@ pub(crate) fn image_insight(
     )?)
 }
 
-/// Clips without a vector from this model, most recent first, with what the
-/// model is given for each: the searchable text, or the image itself.
-/// Secrets are left out.
+/// The vectors clips are missing from this model, most recent clip first,
+/// with what the model is given for each: a clip's searchable text or its
+/// image, and the words found in an image. Secrets are left out.
 pub(crate) fn without_vector(
     connection: &Connection,
     model: &str,
     limit: u32,
-) -> Result<Vec<(ClipId, VectorInput)>> {
+) -> Result<Vec<PendingVector>> {
     // Clips that cannot get a vector are left out here, not after the
     // limit: otherwise they would fill every batch and stall the rest.
     let mut statement = connection.prepare(&format!(
-        "SELECT c.id, c.kind, s.content, p.image_png FROM clips AS c
+        "SELECT c.id, 'content' AS source, c.kind, s.content, p.image_png,
+                c.copied_at AS copied_at
+         FROM clips AS c
          JOIN clip_payloads AS p ON p.clip_id = c.id
          JOIN clip_search AS s ON s.rowid = c.id
-         LEFT JOIN clip_vectors AS v ON v.clip_id = c.id AND v.model = :model
+         LEFT JOIN clip_vectors AS v
+             ON v.clip_id = c.id AND v.source = 'content' AND v.model = :model
          WHERE v.clip_id IS NULL AND c.sensitive IS NULL AND {meaningful}
            AND (c.kind <> 'image' OR p.image_png IS NOT NULL)
-         ORDER BY c.copied_at DESC LIMIT :limit",
+         UNION ALL
+         SELECT c.id, 'image_words', c.kind, s.content, NULL, c.copied_at
+         FROM clips AS c
+         JOIN clip_search AS s ON s.rowid = c.id
+         LEFT JOIN clip_vectors AS v
+             ON v.clip_id = c.id AND v.source = 'image_words' AND v.model = :model
+         WHERE v.clip_id IS NULL AND c.sensitive IS NULL AND c.kind = 'image'
+           AND word_count(s.content) >= {MIN_WORDS}
+         ORDER BY copied_at DESC, source LIMIT :limit",
         meaningful = meaningful()
     ))?;
     let rows = statement
         .query_map(named_params! { ":model": model, ":limit": limit }, |row| {
             let id: ClipId = row.get(0)?;
-            let input = match row.get::<_, ClipKind>(1)? {
-                ClipKind::Image => VectorInput::Image(row.get(3)?),
-                _ => VectorInput::Text(row.get(2)?),
+            let image = row.get::<_, ClipKind>(2)? == ClipKind::Image;
+            let pending = if row.get::<_, String>(1)? == VectorSource::ImageWords.as_str() {
+                PendingVector {
+                    id,
+                    source: VectorSource::ImageWords,
+                    input: VectorInput::Text(row.get(3)?),
+                }
+            } else {
+                PendingVector {
+                    id,
+                    source: VectorSource::Content,
+                    input: if image {
+                        VectorInput::Image(row.get(4)?)
+                    } else {
+                        VectorInput::Text(row.get(3)?)
+                    },
+                }
             };
-            Ok((id, input))
+            Ok(pending)
         })?
         .collect::<rusqlite::Result<Vec<_>>>()?;
     Ok(rows)
@@ -191,6 +259,7 @@ pub(crate) fn without_vector(
 pub(crate) fn set_vector(
     connection: &Connection,
     id: ClipId,
+    source: VectorSource,
     model: &str,
     vector: &[f32],
 ) -> Result<()> {
@@ -199,9 +268,16 @@ pub(crate) fn set_vector(
         .flat_map(|value| value.to_le_bytes())
         .collect();
     connection.execute(
-        "INSERT INTO clip_vectors (clip_id, model, vector) VALUES (:id, :model, :vector)
-         ON CONFLICT (clip_id) DO UPDATE SET model = excluded.model, vector = excluded.vector",
-        named_params! { ":id": id, ":model": model, ":vector": bytes },
+        "INSERT INTO clip_vectors (clip_id, source, model, vector)
+         VALUES (:id, :source, :model, :vector)
+         ON CONFLICT (clip_id, source) DO UPDATE
+         SET model = excluded.model, vector = excluded.vector",
+        named_params! {
+            ":id": id,
+            ":source": source.as_str(),
+            ":model": model,
+            ":vector": bytes,
+        },
     )?;
     Ok(())
 }
@@ -213,7 +289,8 @@ pub(crate) fn forget_vectors(connection: &Connection) -> Result<()> {
 }
 
 /// The clips related in meaning to a query vector, closest first, with
-/// their similarity as [`Relevance`] measures it.
+/// their similarity as [`Relevance`] measures it. A clip with two vectors
+/// (an image and its words) counts by the closer one.
 pub(crate) fn similar(
     connection: &Connection,
     model: &str,
@@ -223,7 +300,8 @@ pub(crate) fn similar(
     relevance: Relevance,
 ) -> Result<Vec<(ClipId, f32)>> {
     let mut sql = format!(
-        "SELECT v.clip_id, v.vector FROM clip_vectors AS v
+        "SELECT v.clip_id, c.kind = 'image' AND v.source = 'content', v.vector
+         FROM clip_vectors AS v
          JOIN clips AS c ON c.id = v.clip_id
          JOIN clip_search AS s ON s.rowid = c.id
          WHERE v.model = ? AND c.sensitive IS NULL AND {}",
@@ -232,21 +310,29 @@ pub(crate) fn similar(
     let mut parameters = vec![Value::Text(model.to_owned())];
     push_filter(&mut sql, &mut parameters, filter);
     let mut statement = connection.prepare(&sql)?;
-    let vectors = statement
-        .query_map(params_from_iter(parameters), |row| {
-            Ok((row.get::<_, ClipId>(0)?, row.get::<_, Vec<u8>>(1)?))
-        })?
-        .filter_map(|row| match row {
-            Ok((id, bytes)) => decode(&bytes, query.len()).map(|vector| Ok((id, vector))),
-            Err(error) => Some(Err(error)),
-        })
-        .collect::<rusqlite::Result<Vec<_>>>()?;
-    let common = mean(&vectors, query.len());
-    let query = apart(query, &common);
-    let mut scored: Vec<(ClipId, f32)> = vectors
-        .iter()
-        .map(|(id, vector)| (*id, dot(&query, &apart(vector, &common))))
-        .collect();
+    let mut pictures = Vec::new();
+    let mut texts = Vec::new();
+    let rows = statement.query_map(params_from_iter(parameters), |row| {
+        Ok((
+            row.get::<_, ClipId>(0)?,
+            row.get::<_, bool>(1)?,
+            row.get::<_, Vec<u8>>(2)?,
+        ))
+    })?;
+    for row in rows {
+        let (id, picture, bytes) = row?;
+        if let Some(vector) = decode(&bytes, query.len()) {
+            if picture { &mut pictures } else { &mut texts }.push((id, vector));
+        }
+    }
+    let mut closest: HashMap<ClipId, f32> = HashMap::new();
+    for (id, similarity) in similarities(query, &pictures).chain(similarities(query, &texts)) {
+        closest
+            .entry(id)
+            .and_modify(|best| *best = best.max(similarity))
+            .or_insert(similarity);
+    }
+    let mut scored: Vec<(ClipId, f32)> = closest.into_iter().collect();
     let best = scored
         .iter()
         .map(|&(_, similarity)| similarity)
@@ -254,9 +340,28 @@ pub(crate) fn similar(
     scored.retain(|&(_, similarity)| {
         similarity >= relevance.min_similarity && similarity >= best * relevance.min_share_of_best
     });
-    scored.sort_by(|first, second| second.1.total_cmp(&first.1));
+    // Ties go to the newer clip, so the order never depends on the map's.
+    scored.sort_by(|first, second| {
+        second
+            .1
+            .total_cmp(&first.1)
+            .then(second.0.get().cmp(&first.0.get()))
+    });
     scored.truncate(limit);
     Ok(scored)
+}
+
+/// How similar each vector of one kind is to the query, once what that kind
+/// of vector shares is removed from both.
+fn similarities<'a>(
+    query: &[f32],
+    vectors: &'a [(ClipId, Vec<f32>)],
+) -> impl Iterator<Item = (ClipId, f32)> + 'a {
+    let common = mean(vectors, query.len());
+    let query = apart(query, &common);
+    vectors
+        .iter()
+        .map(move |(id, vector)| (*id, dot(&query, &apart(vector, &common))))
 }
 
 /// A stored vector of the query's size; others (such as the empty one of a

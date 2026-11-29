@@ -23,6 +23,9 @@ pub(super) struct KillOnClose(HANDLE);
 
 // SAFETY: a job handle is a kernel object handle, usable from any thread.
 unsafe impl Send for KillOnClose {}
+// SAFETY: once created, the handle is only used by `drop`, which takes
+// `&mut self`; sharing `&KillOnClose` between threads gives no access to it.
+unsafe impl Sync for KillOnClose {}
 
 impl KillOnClose {
     pub(super) fn new(child: &Child) -> Result<Self> {

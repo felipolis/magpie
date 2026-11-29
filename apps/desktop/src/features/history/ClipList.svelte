@@ -6,8 +6,6 @@
   interface Props {
     id: string;
     clips: ClipSummary[];
-    /** Where the clips related by meaning start, if any. */
-    relatedFrom: number | null;
     selectedId: ClipId | null;
     now: number;
     primaryAction: PickAction;
@@ -21,7 +19,6 @@
   let {
     id,
     clips,
-    relatedFrom,
     selectedId,
     now,
     primaryAction,
@@ -63,10 +60,7 @@
   bind:this={list}
   onscroll={handleScroll}
 >
-  {#each clips as clip, index (clip.id)}
-    {#if index === relatedFrom}
-      <p class="related" role="presentation">Related by meaning</p>
-    {/if}
+  {#each clips as clip (clip.id)}
     <ClipRow
       {clip}
       {now}
@@ -97,13 +91,5 @@
     margin-inline: calc(-1 * var(--space-1));
     padding: var(--space-1) var(--space-1) var(--space-4);
     overflow-y: auto;
-  }
-
-  .related {
-    margin: var(--space-2) var(--space-2) 0;
-    color: var(--color-text-subtle);
-    font-size: var(--text-xs);
-    font-weight: var(--weight-semibold);
-    text-transform: uppercase;
   }
 </style>

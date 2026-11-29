@@ -4,8 +4,11 @@ import type {
   ClipId,
   ClipQuery,
   ClipSummary,
+  MeaningMatches,
   PickAction,
 } from '$lib/ipc/types';
+
+import { fuseResults } from './fuse-results';
 
 /** The commands the browser needs; the real ones come from `$lib/ipc`. */
 export interface HistoryApi {
@@ -15,15 +18,21 @@ export interface HistoryApi {
   pasteClip(id: ClipId, plainText: boolean): Promise<void>;
   copyText(text: string): Promise<void>;
   pasteText(text: string): Promise<void>;
-  searchByMeaning(search: string, filter: ClipFilter): Promise<ClipSummary[]>;
+  searchByMeaning(search: string, filter: ClipFilter): Promise<MeaningMatches>;
   setClipPinned(id: ClipId, pinned: boolean): Promise<void>;
   deleteClip(id: ClipId): Promise<void>;
 }
 
 /** Searches shorter than this are not looked up by meaning. */
 const MIN_MEANING_CHARS = 3;
-/** Typing pauses this long before a search is looked up by meaning. */
+/**
+ * Typing pauses this long before a search is looked up by meaning (and
+ * translated to English).
+ */
 const MEANING_DELAY_MS = 300;
+
+/** Nothing found beyond the words of a search. */
+const NO_MATCHES: MeaningMatches = { translated: [], related: [] };
 
 /** How many clips each request loads; more arrive as the list scrolls. */
 export const PAGE_SIZE = 100;
@@ -45,11 +54,8 @@ export class HistoryBrowser {
   error = $state<string | null>(null);
   /** Whether search by meaning is ready to add related clips. */
   meaningReady = $state(false);
-  /**
-   * Where the clips related by meaning start in `clips`, after every literal
-   * match; `null` when there are none.
-   */
-  relatedFrom = $state<number | null>(null);
+  /** Whether the search is still being looked up by meaning. */
+  searchingFurther = $state(false);
 
   readonly selected = $derived(this.clips.find((clip) => clip.id === this.selectedId) ?? null);
 
@@ -57,26 +63,44 @@ export class HistoryBrowser {
   readonly #meaningDelayMs: number;
   #listRequest = 0;
   #detailRequest = 0;
+  /** Counts searches, so a late answer by meaning is dropped. */
+  #searchRequest = 0;
+  /**
+   * The clips listed because they match word for word; where the next page
+   * starts. Clips related only by meaning are not among them.
+   */
+  #literalIds: readonly ClipId[] = [];
+  /** What the last search found beyond its words, and what it was. */
+  #further: { key: string; matches: MeaningMatches } = { key: '', matches: NO_MATCHES };
 
   constructor(api: HistoryApi, { meaningDelayMs = MEANING_DELAY_MS } = {}) {
     this.#api = api;
     this.#meaningDelayMs = meaningDelayMs;
   }
 
-  /** Reloads the first page, keeping the selection when it is still listed. */
+  /**
+   * Reloads the first page, keeping the selection when it is still listed.
+   * What the same search found beyond its words stays in place meanwhile,
+   * so the list does not jump while it is looked up again.
+   */
   async reload(): Promise<void> {
     const request = ++this.#listRequest;
-    const clips = await this.#attempt(() => this.#api.listClips(this.#query(0)));
-    if (!clips || request !== this.#listRequest) {
+    const searchRequest = ++this.#searchRequest;
+    // Looking the same search up again, as the history changes, is quiet:
+    // what it found stays listed meanwhile.
+    this.searchingFurther = this.#looksFurther() && this.#further.key !== this.#searchKey();
+    const page = await this.#attempt(() => this.#api.listClips(this.#query(0)));
+    if (!page || request !== this.#listRequest) {
       return;
     }
-    this.clips = clips;
-    this.relatedFrom = null;
-    this.hasMore = clips.length === PAGE_SIZE;
+    this.#literalIds = page.map((clip) => clip.id);
+    const further = this.#further.key === this.#searchKey() ? this.#further.matches : NO_MATCHES;
+    this.clips = fuseResults(page, further.related, further.translated);
+    this.hasMore = page.length === PAGE_SIZE;
     this.loaded = true;
-    const kept = clips.some((clip) => clip.id === this.selectedId);
-    await this.select(kept ? this.selectedId : (clips[0]?.id ?? null));
-    await this.#addRelated(request);
+    const kept = this.clips.some((clip) => clip.id === this.selectedId);
+    await this.select(kept ? this.selectedId : (this.clips[0]?.id ?? null));
+    await this.#addRelated(searchRequest);
   }
 
   /** Appends the next page, when there is one. */
@@ -85,44 +109,52 @@ export class HistoryBrowser {
       return;
     }
     const request = ++this.#listRequest;
-    const page = await this.#attempt(() => this.#api.listClips(this.#query(this.clips.length)));
+    const offset = this.#literalIds.length;
+    const page = await this.#attempt(() => this.#api.listClips(this.#query(offset)));
     if (!page || request !== this.#listRequest) {
       return;
     }
-    this.clips = [...this.clips, ...page];
+    // A clip already listed some other way keeps its place.
+    const added = page.filter((clip) => !this.#isListed(clip.id));
+    this.#literalIds = [...this.#literalIds, ...page.map((clip) => clip.id)];
+    this.clips = [...this.clips, ...added];
     this.hasMore = page.length === PAGE_SIZE;
-    await this.#addRelated(request);
   }
 
   /**
-   * Once every literal match is listed, adds the clips related by meaning
-   * that are not among them. A failure only means no related clips.
+   * Looks the search up by meaning and through its English translation, and
+   * merges what it finds into the list, one ranking for all. The selection
+   * follows the top of the list unless it was moved. A failure only means
+   * nothing more is found.
    */
-  async #addRelated(request: number): Promise<void> {
+  async #addRelated(searchRequest: number): Promise<void> {
+    if (!this.#looksFurther()) {
+      this.#further = { key: '', matches: NO_MATCHES };
+      this.searchingFurther = false;
+      return;
+    }
     const search = this.search.trim();
-    if (!this.meaningReady || this.hasMore || search.length < MIN_MEANING_CHARS) {
-      return;
-    }
     await new Promise((resolve) => setTimeout(resolve, this.#meaningDelayMs));
-    if (request !== this.#listRequest) {
+    if (searchRequest !== this.#searchRequest) {
       return;
     }
-    let related: ClipSummary[];
+    const key = this.#searchKey();
+    let matches: MeaningMatches;
     try {
-      related = await this.#api.searchByMeaning(search, this.filter);
+      matches = await this.#api.searchByMeaning(search, this.filter);
     } catch {
+      matches = NO_MATCHES;
+    }
+    if (searchRequest !== this.#searchRequest) {
       return;
     }
-    if (request !== this.#listRequest) {
-      return;
-    }
-    const added = related.filter((clip) => !this.clips.some((listed) => listed.id === clip.id));
-    if (added.length > 0) {
-      this.relatedFrom = this.clips.length;
-      this.clips = [...this.clips, ...added];
-      if (this.selectedId === null) {
-        await this.select(added[0]?.id ?? null);
-      }
+    this.#further = { key, matches };
+    this.searchingFurther = false;
+    const followsTop = this.selectedId === null || this.selectedId === this.clips[0]?.id;
+    const literal = this.clips.filter((clip) => this.#literalIds.includes(clip.id));
+    this.clips = fuseResults(literal, matches.related, matches.translated);
+    if (followsTop) {
+      await this.select(this.clips[0]?.id ?? null);
     }
   }
 
@@ -217,8 +249,26 @@ export class HistoryBrowser {
     });
     if (deleted) {
       this.clips = this.clips.filter((candidate) => candidate.id !== clip.id);
+      this.#literalIds = this.#literalIds.filter((id) => id !== clip.id);
+      const kept = (clips: ClipSummary[]) => clips.filter((candidate) => candidate.id !== clip.id);
+      const { translated, related } = this.#further.matches;
+      this.#further.matches = { translated: kept(translated), related: kept(related) };
       await this.select(neighbor?.id ?? null);
     }
+  }
+
+  /** Whether the search is looked up by meaning too. */
+  #looksFurther(): boolean {
+    return this.meaningReady && this.search.trim().length >= MIN_MEANING_CHARS;
+  }
+
+  #isListed(id: ClipId): boolean {
+    return this.clips.some((clip) => clip.id === id);
+  }
+
+  /** What a search by meaning depends on. */
+  #searchKey(): string {
+    return `${this.filter}:${this.search.trim()}`;
   }
 
   #query(offset: number): ClipQuery {
