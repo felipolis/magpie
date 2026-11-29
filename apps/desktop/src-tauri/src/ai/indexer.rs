@@ -25,12 +25,13 @@ const THREAD_NAME: &str = "magpie-indexer";
 
 /// At most this many clips are offered as related by meaning.
 const MEANING_LIMIT: usize = 5;
-/// When a clip is related to a search. Measured on `EmbeddingGemma` 2 with
-/// a real history: after removing what clips share, "navio" scores the two
-/// ship screenshots 0.22 and 0.16 against 0.26 for the best clip, while
-/// unrelated clips fall near or below zero.
+/// When a clip is related to a search. Measured on `EmbeddingGemma` 2: after
+/// removing what clips share, matches score 0.20 to 0.35 ("navio": a ship
+/// screenshot 0.24; "reunión de diseño": a design review note 0.35), while
+/// unrelated clips stay at 0.16 or below, so "cachorro" or a nonsense query
+/// relates nothing.
 const RELEVANCE: Relevance = Relevance {
-    min_similarity: 0.1,
+    min_similarity: 0.18,
     min_share_of_best: 0.5,
 };
 

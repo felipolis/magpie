@@ -90,7 +90,8 @@ impl History {
     }
 
     /// Clips that have no vector from `model` yet, most recent first, with
-    /// what to give the model for each. Secrets never get a vector.
+    /// what to give the model for each. Only images and texts of three words
+    /// or more get one; secrets never do.
     ///
     /// # Errors
     /// Fails when the database cannot be read.
@@ -189,7 +190,7 @@ mod tests {
     }
 
     const RELEVANCE: Relevance = Relevance {
-        min_similarity: 0.1,
+        min_similarity: 0.15,
         min_share_of_best: 0.5,
     };
 
@@ -292,6 +293,68 @@ mod tests {
     }
 
     #[test]
+    fn greetings_and_links_get_no_vector() {
+        let mut history = history();
+        text(&mut history, "Oi");
+        text(&mut history, "https://www.microsoft.com/pt-br/windows");
+        let sentence = text(&mut history, "Lunch with Ana on Friday");
+
+        let pending: Vec<ClipId> = history
+            .without_vector(MODEL, LIMIT)
+            .unwrap()
+            .into_iter()
+            .map(|(id, _)| id)
+            .collect();
+
+        assert_eq!(pending, [sentence]);
+    }
+
+    #[test]
+    fn single_values_get_no_vector() {
+        let mut history = history();
+        text(&mut history, "+55 11 98765-4321");
+        text(&mut history, "12 * 3,5 + 10%");
+        let code = text(&mut history, "let total = price * quantity;");
+
+        let pending: Vec<ClipId> = history
+            .without_vector(MODEL, LIMIT)
+            .unwrap()
+            .into_iter()
+            .map(|(id, _)| id)
+            .collect();
+
+        assert_eq!(pending, [code]);
+    }
+
+    #[test]
+    fn short_clips_never_crowd_out_the_rest() {
+        let mut history = history();
+        let sentence = text(&mut history, "Lunch with Ana on Friday");
+        for index in 0..LIMIT {
+            text(&mut history, &format!("ok{index}"));
+        }
+
+        let pending = history.without_vector(MODEL, LIMIT).unwrap();
+
+        assert_eq!(pending.len(), 1);
+        assert_eq!(pending[0].0, sentence);
+    }
+
+    #[test]
+    fn vectors_of_short_clips_are_not_compared() {
+        let mut history = history();
+        let greeting = embedded(&mut history, "Oi", [1.0, 0.0, 0.0]);
+        let ship = embedded(&mut history, "a pirate ship at sea", [0.9, 0.3, 0.0]);
+        embedded(&mut history, "the invoice for May", [0.0, 1.0, 0.2]);
+        embedded(&mut history, "rain all week long", [0.1, 0.2, 1.0]);
+
+        let related = similar_ids(&history, [1.0, 0.0, 0.0]);
+
+        assert!(!related.contains(&greeting));
+        assert_eq!(related.first(), Some(&ship));
+    }
+
+    #[test]
     fn texts_and_images_are_given_as_they_are() {
         let mut history = history();
         let note = text(&mut history, "Lunch with Ana");
@@ -309,11 +372,11 @@ mod tests {
     #[test]
     fn closer_meanings_come_first_and_far_ones_are_left_out() {
         let mut history = history();
-        let close = embedded(&mut history, "ship", [1.0, 0.1, 0.0]);
-        let nearly = embedded(&mut history, "boat", [0.9, 0.3, 0.1]);
-        embedded(&mut history, "invoice", [0.0, 1.0, 0.1]);
-        embedded(&mut history, "weather", [0.1, 0.0, 1.0]);
-        embedded(&mut history, "recipe", [0.0, 0.7, 0.7]);
+        let close = embedded(&mut history, "a ship at sea", [1.0, 0.1, 0.0]);
+        let nearly = embedded(&mut history, "a small fishing boat", [0.9, 0.3, 0.1]);
+        embedded(&mut history, "the invoice for May", [0.0, 1.0, 0.1]);
+        embedded(&mut history, "rain all week long", [0.1, 0.0, 1.0]);
+        embedded(&mut history, "a carrot cake recipe", [0.0, 0.7, 0.7]);
 
         assert_eq!(similar_ids(&history, [1.0, 0.0, 0.0]), [close, nearly]);
         assert_eq!(history.without_vector(MODEL, LIMIT).unwrap(), []);
@@ -324,14 +387,18 @@ mod tests {
         let mut history = history();
         // A generic clip: as alike to the query as the match, and to the
         // rest of the history too.
-        embedded(&mut history, "generic", [0.75, 0.6, 0.6]);
-        let first = embedded(&mut history, "ship", [0.9, 0.3, 0.0]);
-        let second = embedded(&mut history, "pirate ship", [0.85, 0.2, 0.2]);
+        embedded(
+            &mut history,
+            "something rather generic here",
+            [0.75, 0.6, 0.6],
+        );
+        let first = embedded(&mut history, "a ship at sea", [0.9, 0.3, 0.0]);
+        let second = embedded(&mut history, "a pirate ship sailing", [0.85, 0.2, 0.2]);
         for (index, vector) in [[0.2, 1.0, 0.3], [0.3, 0.2, 1.0], [0.2, 0.8, 0.8]]
             .into_iter()
             .enumerate()
         {
-            embedded(&mut history, &format!("note {index}"), vector);
+            embedded(&mut history, &format!("a short note {index}"), vector);
         }
 
         let mut top = similar_ids(&history, [1.0, 0.0, 0.0]);
@@ -343,7 +410,7 @@ mod tests {
     #[test]
     fn vectors_of_another_model_are_redone_and_not_compared() {
         let mut history = history();
-        let id = text(&mut history, "dog");
+        let id = text(&mut history, "my dog loves long walks");
         history
             .set_vector(id, "old-model", &unit([1.0, 0.0, 0.0]))
             .unwrap();
@@ -355,7 +422,7 @@ mod tests {
     #[test]
     fn forgetting_vectors_empties_search_by_meaning() {
         let mut history = history();
-        let id = text(&mut history, "dog");
+        let id = text(&mut history, "my dog loves long walks");
         history
             .set_vector(id, MODEL, &unit([1.0, 0.0, 0.0]))
             .unwrap();

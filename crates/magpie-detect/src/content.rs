@@ -75,6 +75,17 @@ impl ContentType {
         }
     }
 
+    /// Whether the text says something, as prose, code or structured data
+    /// does, rather than being a single value such as a phone number, a
+    /// color or a date, which has no meaning to compare.
+    #[must_use]
+    pub const fn says_something(self) -> bool {
+        matches!(
+            self,
+            Self::Json | Self::Code | Self::Table | Self::Html | Self::Markdown
+        )
+    }
+
     /// Every type, for tests and exhaustive lists.
     pub const ALL: [Self; 17] = [
         Self::Color,

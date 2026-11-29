@@ -4,6 +4,8 @@
 use rusqlite::types::Value;
 use rusqlite::{Connection, named_params, params_from_iter};
 
+use magpie_detect::ContentType;
+
 use crate::clip::{ClipId, ClipKind};
 use crate::error::Result;
 use crate::query::ClipFilter;
@@ -13,6 +15,26 @@ use crate::storage::clips::push_filter;
 const F32_BYTES: usize = size_of::<f32>();
 /// Vectors shorter than this are taken as having no direction at all.
 const MIN_LENGTH: f32 = 1e-6;
+
+/// The clips whose meaning a vector captures, as a condition on `clips AS c`
+/// joined with `clip_search AS s`: images, and texts of three words or more
+/// that say something. A greeting, a bare link or a single value (a phone
+/// number, a calculation) carries too little meaning, and its vector comes
+/// out close to any query; searching finds those by their words instead.
+fn meaningful() -> String {
+    let saying: Vec<String> = ContentType::ALL
+        .into_iter()
+        .filter(|content_type| content_type.says_something())
+        .map(|content_type| format!("'{}'", content_type.as_str()))
+        .collect();
+    format!(
+        "(c.kind = 'image' OR (c.kind = 'text'
+            AND (c.content_type IS NULL OR c.content_type IN ({}))
+            AND length(trim(s.content))
+                - length(replace(replace(trim(s.content), ' ', ''), char(10), '')) >= 2))",
+        saying.join(", ")
+    )
+}
 
 /// What makes a clip related to a query.
 ///
@@ -141,32 +163,27 @@ pub(crate) fn without_vector(
     model: &str,
     limit: u32,
 ) -> Result<Vec<(ClipId, VectorInput)>> {
-    let mut statement = connection.prepare(
+    // Clips that cannot get a vector are left out here, not after the
+    // limit: otherwise they would fill every batch and stall the rest.
+    let mut statement = connection.prepare(&format!(
         "SELECT c.id, c.kind, s.content, p.image_png FROM clips AS c
          JOIN clip_payloads AS p ON p.clip_id = c.id
-         LEFT JOIN clip_search AS s ON s.rowid = c.id
+         JOIN clip_search AS s ON s.rowid = c.id
          LEFT JOIN clip_vectors AS v ON v.clip_id = c.id AND v.model = :model
-         WHERE v.clip_id IS NULL AND c.sensitive IS NULL
+         WHERE v.clip_id IS NULL AND c.sensitive IS NULL AND {meaningful}
+           AND (c.kind <> 'image' OR p.image_png IS NOT NULL)
          ORDER BY c.copied_at DESC LIMIT :limit",
-    )?;
+        meaningful = meaningful()
+    ))?;
     let rows = statement
         .query_map(named_params! { ":model": model, ":limit": limit }, |row| {
             let id: ClipId = row.get(0)?;
-            let kind: ClipKind = row.get(1)?;
-            let input = match kind {
-                ClipKind::Image => row.get::<_, Option<Vec<u8>>>(3)?.map(VectorInput::Image),
-                _ => row
-                    .get::<_, Option<String>>(2)?
-                    .filter(|text| !text.trim().is_empty())
-                    .map(VectorInput::Text),
+            let input = match row.get::<_, ClipKind>(1)? {
+                ClipKind::Image => VectorInput::Image(row.get(3)?),
+                _ => VectorInput::Text(row.get(2)?),
             };
             Ok((id, input))
         })?
-        .filter_map(|row| match row {
-            Ok((id, Some(input))) => Some(Ok((id, input))),
-            Ok((_, None)) => None,
-            Err(error) => Some(Err(error)),
-        })
         .collect::<rusqlite::Result<Vec<_>>>()?;
     Ok(rows)
 }
@@ -205,10 +222,12 @@ pub(crate) fn similar(
     limit: usize,
     relevance: Relevance,
 ) -> Result<Vec<(ClipId, f32)>> {
-    let mut sql = String::from(
+    let mut sql = format!(
         "SELECT v.clip_id, v.vector FROM clip_vectors AS v
          JOIN clips AS c ON c.id = v.clip_id
-         WHERE v.model = ? AND c.sensitive IS NULL",
+         JOIN clip_search AS s ON s.rowid = c.id
+         WHERE v.model = ? AND c.sensitive IS NULL AND {}",
+        meaningful()
     );
     let mut parameters = vec![Value::Text(model.to_owned())];
     push_filter(&mut sql, &mut parameters, filter);
