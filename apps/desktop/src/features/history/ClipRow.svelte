@@ -7,7 +7,7 @@
   import type { ClipSummary, PickAction } from '$lib/ipc/types';
   import IconButton from '$lib/ui/IconButton.svelte';
 
-  import { clipTitle, kindPresentation } from './clip-kind';
+  import { clipLabel, clipTitle } from './clip-kind';
   import ClipVisual from './ClipVisual.svelte';
   import { pickActionPresentation } from './pick-action';
 
@@ -24,7 +24,7 @@
 
   let { clip, id, selected, now, primaryAction, onselect, onpick, ondelete }: Props = $props();
 
-  const kind = $derived(kindPresentation(clip.kind));
+  const kind = $derived(clipLabel(clip));
   const pick = $derived(pickActionPresentation(primaryAction));
 </script>
 

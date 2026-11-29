@@ -1,0 +1,434 @@
+//! What local models add to the history: the text read from images, which
+//! joins their search entry, and vectors for search by meaning. The models
+//! themselves live outside this crate; it only stores and compares results.
+
+use crate::clip::{ClipId, ClipSummary};
+use crate::error::Result;
+use crate::history::History;
+use crate::query::ClipFilter;
+use crate::storage::{clips, index};
+
+pub use crate::storage::index::{Relevance, VectorInput};
+
+impl History {
+    /// Image clips whose text has not been read yet, most recent first.
+    ///
+    /// # Errors
+    /// Fails when the database cannot be read.
+    pub fn unread_images(&self, limit: u32) -> Result<Vec<ClipId>> {
+        index::unread_images(self.connection(), limit)
+    }
+
+    /// Stores the text read from an image (empty when it held none); the
+    /// image is then found by searching for that text.
+    ///
+    /// # Errors
+    /// Fails when the database cannot be written.
+    pub fn set_image_text(&mut self, id: ClipId, text: &str) -> Result<()> {
+        let transaction = self.database.transaction()?;
+        index::set_image_text(&transaction, id, text)?;
+        transaction.commit()?;
+        Ok(())
+    }
+
+    /// The text read from an image, if it held any.
+    ///
+    /// # Errors
+    /// Fails when the database cannot be read or the clip does not exist.
+    pub fn image_text(&self, id: ClipId) -> Result<Option<String>> {
+        Ok(index::image_insight(self.connection(), id)?.0)
+    }
+
+    /// What the assistant says an image shows, once described.
+    ///
+    /// # Errors
+    /// Fails when the database cannot be read or the clip does not exist.
+    pub fn image_description(&self, id: ClipId) -> Result<Option<String>> {
+        Ok(index::image_insight(self.connection(), id)?.1)
+    }
+
+    /// Image clips not described yet, most recent first.
+    ///
+    /// # Errors
+    /// Fails when the database cannot be read.
+    pub fn undescribed_images(&self, limit: u32) -> Result<Vec<ClipId>> {
+        index::undescribed_images(self.connection(), limit)
+    }
+
+    /// Stores what an image shows (empty when it could not be described);
+    /// the image is then found by searching for it.
+    ///
+    /// # Errors
+    /// Fails when the database cannot be written.
+    pub fn set_image_description(&mut self, id: ClipId, description: &str) -> Result<()> {
+        let transaction = self.database.transaction()?;
+        index::set_image_description(&transaction, id, description)?;
+        transaction.commit()?;
+        Ok(())
+    }
+
+    /// Forgets every image description.
+    ///
+    /// # Errors
+    /// Fails when the database cannot be written.
+    pub fn forget_image_descriptions(&mut self) -> Result<()> {
+        let transaction = self.database.transaction()?;
+        index::forget_image_descriptions(&transaction)?;
+        transaction.commit()?;
+        Ok(())
+    }
+
+    /// Forgets the text read from every image.
+    ///
+    /// # Errors
+    /// Fails when the database cannot be written.
+    pub fn forget_image_text(&mut self) -> Result<()> {
+        let transaction = self.database.transaction()?;
+        index::forget_image_text(&transaction)?;
+        transaction.commit()?;
+        Ok(())
+    }
+
+    /// Clips that have no vector from `model` yet, most recent first, with
+    /// what to give the model for each. Only images and texts of three words
+    /// or more get one; secrets never do.
+    ///
+    /// # Errors
+    /// Fails when the database cannot be read.
+    pub fn without_vector(&self, model: &str, limit: u32) -> Result<Vec<(ClipId, VectorInput)>> {
+        index::without_vector(self.connection(), model, limit)
+    }
+
+    /// Stores a clip's vector. It must be of unit length.
+    ///
+    /// # Errors
+    /// Fails when the database cannot be written.
+    pub fn set_vector(&mut self, id: ClipId, model: &str, vector: &[f32]) -> Result<()> {
+        index::set_vector(self.connection(), id, model, vector)
+    }
+
+    /// Forgets every vector.
+    ///
+    /// # Errors
+    /// Fails when the database cannot be written.
+    pub fn forget_vectors(&mut self) -> Result<()> {
+        index::forget_vectors(self.connection())
+    }
+
+    /// The clips related in meaning to a query vector of unit length, as
+    /// `relevance` defines it, closest first with their similarity.
+    ///
+    /// # Errors
+    /// Fails when the database cannot be read.
+    pub fn similar(
+        &self,
+        model: &str,
+        query: &[f32],
+        filter: ClipFilter,
+        limit: usize,
+        relevance: Relevance,
+    ) -> Result<Vec<(ClipSummary, f32)>> {
+        index::similar(self.connection(), model, query, filter, limit, relevance)?
+            .into_iter()
+            .map(|(id, similarity)| Ok((clips::summary(self.connection(), id)?, similarity)))
+            .collect()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::capture::{Capture, ClipboardContent, PngImage};
+    use crate::history::RecordOutcome;
+    use crate::query::ClipQuery;
+    use crate::time::Timestamp;
+
+    const MODEL: &str = "test-model";
+    const NO_IDS: [ClipId; 0] = [];
+    const LIMIT: u32 = 10;
+
+    fn history() -> History {
+        History::open_in_memory().expect("history opens")
+    }
+
+    fn record(history: &mut History, content: ClipboardContent) -> ClipId {
+        let capture = Capture {
+            content,
+            source: None,
+        };
+        match history.record(capture, Timestamp::now()).expect("recorded") {
+            RecordOutcome::Added(id) => id,
+            other => panic!("expected a new clip, got {other:?}"),
+        }
+    }
+
+    fn text(history: &mut History, value: &str) -> ClipId {
+        record(history, ClipboardContent::plain_text(value))
+    }
+
+    fn image(history: &mut History) -> ClipId {
+        let image = PngImage::from_rgba(2, 2, vec![200; 16]).expect("valid");
+        record(
+            history,
+            ClipboardContent {
+                image: Some(image),
+                ..ClipboardContent::default()
+            },
+        )
+    }
+
+    fn found(history: &History, search: &str) -> Vec<ClipId> {
+        history
+            .list(&ClipQuery {
+                search: search.to_owned(),
+                ..ClipQuery::first_page(LIMIT)
+            })
+            .expect("listed")
+            .into_iter()
+            .map(|clip| clip.id)
+            .collect()
+    }
+
+    const RELEVANCE: Relevance = Relevance {
+        min_similarity: 0.15,
+        min_share_of_best: 0.5,
+    };
+
+    fn similar_ids(history: &History, query: [f32; 3]) -> Vec<ClipId> {
+        history
+            .similar(MODEL, &unit(query), ClipFilter::All, 10, RELEVANCE)
+            .unwrap()
+            .into_iter()
+            .map(|(clip, _)| clip.id)
+            .collect()
+    }
+
+    fn unit(values: [f32; 3]) -> Vec<f32> {
+        let length = values.iter().map(|value| value * value).sum::<f32>().sqrt();
+        values.iter().map(|value| value / length).collect()
+    }
+
+    /// A text clip with a vector.
+    fn embedded(history: &mut History, name: &str, vector: [f32; 3]) -> ClipId {
+        let id = text(history, name);
+        history.set_vector(id, MODEL, &unit(vector)).unwrap();
+        id
+    }
+
+    #[test]
+    fn text_read_from_an_image_makes_it_searchable() {
+        let mut history = history();
+        let id = image(&mut history);
+        assert_eq!(history.unread_images(LIMIT).unwrap(), [id]);
+
+        history.set_image_text(id, "Invoice nº 2026").unwrap();
+
+        assert_eq!(history.unread_images(LIMIT).unwrap(), NO_IDS);
+        assert_eq!(found(&history, "invoice"), [id]);
+        assert_eq!(
+            history.image_text(id).unwrap().as_deref(),
+            Some("Invoice nº 2026")
+        );
+    }
+
+    #[test]
+    fn an_image_without_text_is_read_once() {
+        let mut history = history();
+        let id = image(&mut history);
+
+        history.set_image_text(id, "").unwrap();
+
+        assert_eq!(history.unread_images(LIMIT).unwrap(), NO_IDS);
+        assert_eq!(history.image_text(id).unwrap(), None);
+    }
+
+    #[test]
+    fn forgetting_image_text_takes_it_out_of_search() {
+        let mut history = history();
+        let id = image(&mut history);
+        history.set_image_text(id, "Boarding pass").unwrap();
+
+        history.forget_image_text().unwrap();
+
+        assert_eq!(found(&history, "boarding"), NO_IDS);
+        assert_eq!(history.unread_images(LIMIT).unwrap(), [id]);
+    }
+
+    #[test]
+    fn descriptions_and_image_text_are_both_searchable() {
+        let mut history = history();
+        let id = image(&mut history);
+        assert_eq!(history.undescribed_images(LIMIT).unwrap(), [id]);
+
+        history.set_image_text(id, "Gate 12").unwrap();
+        history
+            .set_image_description(id, "A boarding pass for a flight to Lisbon.")
+            .unwrap();
+
+        assert_eq!(history.undescribed_images(LIMIT).unwrap(), NO_IDS);
+        assert_eq!(found(&history, "gate"), [id]);
+        assert_eq!(found(&history, "lisbon"), [id]);
+
+        history.forget_image_descriptions().unwrap();
+        assert_eq!(found(&history, "lisbon"), NO_IDS);
+        assert_eq!(found(&history, "gate"), [id]);
+        assert_eq!(history.image_description(id).unwrap(), None);
+    }
+
+    #[test]
+    fn secrets_never_get_a_vector() {
+        let mut history = history();
+        let note = text(&mut history, "Lunch with Ana on Friday");
+        text(&mut history, "ghp_Zq8xT2vL9mN4bR7wK1pY6cH3dF5gJ0sA8eUi");
+        let picture = image(&mut history);
+
+        let pending: Vec<ClipId> = history
+            .without_vector(MODEL, LIMIT)
+            .unwrap()
+            .into_iter()
+            .map(|(id, _)| id)
+            .collect();
+
+        assert_eq!(pending, [picture, note]);
+    }
+
+    #[test]
+    fn greetings_and_links_get_no_vector() {
+        let mut history = history();
+        text(&mut history, "Oi");
+        text(&mut history, "https://www.microsoft.com/pt-br/windows");
+        let sentence = text(&mut history, "Lunch with Ana on Friday");
+
+        let pending: Vec<ClipId> = history
+            .without_vector(MODEL, LIMIT)
+            .unwrap()
+            .into_iter()
+            .map(|(id, _)| id)
+            .collect();
+
+        assert_eq!(pending, [sentence]);
+    }
+
+    #[test]
+    fn single_values_get_no_vector() {
+        let mut history = history();
+        text(&mut history, "+55 11 98765-4321");
+        text(&mut history, "12 * 3,5 + 10%");
+        let code = text(&mut history, "let total = price * quantity;");
+
+        let pending: Vec<ClipId> = history
+            .without_vector(MODEL, LIMIT)
+            .unwrap()
+            .into_iter()
+            .map(|(id, _)| id)
+            .collect();
+
+        assert_eq!(pending, [code]);
+    }
+
+    #[test]
+    fn short_clips_never_crowd_out_the_rest() {
+        let mut history = history();
+        let sentence = text(&mut history, "Lunch with Ana on Friday");
+        for index in 0..LIMIT {
+            text(&mut history, &format!("ok{index}"));
+        }
+
+        let pending = history.without_vector(MODEL, LIMIT).unwrap();
+
+        assert_eq!(pending.len(), 1);
+        assert_eq!(pending[0].0, sentence);
+    }
+
+    #[test]
+    fn vectors_of_short_clips_are_not_compared() {
+        let mut history = history();
+        let greeting = embedded(&mut history, "Oi", [1.0, 0.0, 0.0]);
+        let ship = embedded(&mut history, "a pirate ship at sea", [0.9, 0.3, 0.0]);
+        embedded(&mut history, "the invoice for May", [0.0, 1.0, 0.2]);
+        embedded(&mut history, "rain all week long", [0.1, 0.2, 1.0]);
+
+        let related = similar_ids(&history, [1.0, 0.0, 0.0]);
+
+        assert!(!related.contains(&greeting));
+        assert_eq!(related.first(), Some(&ship));
+    }
+
+    #[test]
+    fn texts_and_images_are_given_as_they_are() {
+        let mut history = history();
+        let note = text(&mut history, "Lunch with Ana");
+        let picture = image(&mut history);
+
+        let pending = history.without_vector(MODEL, LIMIT).unwrap();
+
+        assert!(matches!(&pending[0], (id, VectorInput::Image(_)) if *id == picture));
+        assert_eq!(
+            pending[1],
+            (note, VectorInput::Text("Lunch with Ana".to_owned()))
+        );
+    }
+
+    #[test]
+    fn closer_meanings_come_first_and_far_ones_are_left_out() {
+        let mut history = history();
+        let close = embedded(&mut history, "a ship at sea", [1.0, 0.1, 0.0]);
+        let nearly = embedded(&mut history, "a small fishing boat", [0.9, 0.3, 0.1]);
+        embedded(&mut history, "the invoice for May", [0.0, 1.0, 0.1]);
+        embedded(&mut history, "rain all week long", [0.1, 0.0, 1.0]);
+        embedded(&mut history, "a carrot cake recipe", [0.0, 0.7, 0.7]);
+
+        assert_eq!(similar_ids(&history, [1.0, 0.0, 0.0]), [close, nearly]);
+        assert_eq!(history.without_vector(MODEL, LIMIT).unwrap(), []);
+    }
+
+    #[test]
+    fn a_clip_close_to_everything_does_not_crowd_out_matches() {
+        let mut history = history();
+        // A generic clip: as alike to the query as the match, and to the
+        // rest of the history too.
+        embedded(
+            &mut history,
+            "something rather generic here",
+            [0.75, 0.6, 0.6],
+        );
+        let first = embedded(&mut history, "a ship at sea", [0.9, 0.3, 0.0]);
+        let second = embedded(&mut history, "a pirate ship sailing", [0.85, 0.2, 0.2]);
+        for (index, vector) in [[0.2, 1.0, 0.3], [0.3, 0.2, 1.0], [0.2, 0.8, 0.8]]
+            .into_iter()
+            .enumerate()
+        {
+            embedded(&mut history, &format!("a short note {index}"), vector);
+        }
+
+        let mut top = similar_ids(&history, [1.0, 0.0, 0.0]);
+        top.truncate(2);
+        top.sort_unstable_by_key(|id| id.get());
+        assert_eq!(top, [first, second]);
+    }
+
+    #[test]
+    fn vectors_of_another_model_are_redone_and_not_compared() {
+        let mut history = history();
+        let id = text(&mut history, "my dog loves long walks");
+        history
+            .set_vector(id, "old-model", &unit([1.0, 0.0, 0.0]))
+            .unwrap();
+
+        assert_eq!(history.without_vector(MODEL, LIMIT).unwrap().len(), 1);
+        assert_eq!(similar_ids(&history, [1.0, 0.0, 0.0]), NO_IDS);
+    }
+
+    #[test]
+    fn forgetting_vectors_empties_search_by_meaning() {
+        let mut history = history();
+        let id = text(&mut history, "my dog loves long walks");
+        history
+            .set_vector(id, MODEL, &unit([1.0, 0.0, 0.0]))
+            .unwrap();
+
+        history.forget_vectors().unwrap();
+
+        assert_eq!(similar_ids(&history, [1.0, 0.0, 0.0]), NO_IDS);
+    }
+}

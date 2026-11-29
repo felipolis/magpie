@@ -1,7 +1,8 @@
 use std::ops::RangeInclusive;
 
 use magpie_core::{
-    DEFAULT_SHORTCUT, HISTORY_LIMIT_RANGE, RETENTION_DAYS_RANGE, Settings, SourceSummary, Timestamp,
+    DEFAULT_SHORTCUT, HISTORY_LIMIT_RANGE, RETENTION_DAYS_RANGE, SECRET_LIFETIME_MINUTES, Settings,
+    SourceSummary, Timestamp,
 };
 use magpie_paste::Availability;
 use serde::Serialize;
@@ -25,6 +26,8 @@ pub(crate) struct SettingsView {
     limits: SettingsLimits,
     /// Why Magpie cannot paste into other applications here, if it cannot.
     paste_unavailable: Option<&'static str>,
+    /// How long secrets stay when they are forgotten soon.
+    secret_lifetime_minutes: u32,
 }
 
 #[derive(Debug, Serialize)]
@@ -89,19 +92,18 @@ pub(crate) async fn list_sources(
 
 /// Pauses or resumes recording, as the tray menu does.
 pub(crate) fn set_capture_paused(app: &AppHandle, paused: bool) -> CommandResult<()> {
-    let settings = Settings {
-        capture_paused: paused,
-        ..app.state::<HistoryState>().lock().settings().clone()
-    };
-    apply(app, &settings)
+    change(app, |settings| settings.capture_paused = paused)
 }
 
 /// Shows or hides the magpie on the screen, as the tray and widget menus do.
 pub(crate) fn set_widget_visible(app: &AppHandle, visible: bool) -> CommandResult<()> {
-    let settings = Settings {
-        show_widget: visible,
-        ..app.state::<HistoryState>().lock().settings().clone()
-    };
+    change(app, |settings| settings.show_widget = visible)
+}
+
+/// Saves the current settings with one change, from outside the settings window.
+pub(crate) fn change(app: &AppHandle, edit: impl FnOnce(&mut Settings)) -> CommandResult<()> {
+    let mut settings = app.state::<HistoryState>().lock().settings().clone();
+    edit(&mut settings);
     apply(app, &settings)
 }
 
@@ -147,5 +149,6 @@ fn view(app: &AppHandle) -> CommandResult<SettingsView> {
             Availability::Available => None,
             Availability::Unavailable(reason) => Some(reason),
         },
+        secret_lifetime_minutes: SECRET_LIFETIME_MINUTES,
     })
 }

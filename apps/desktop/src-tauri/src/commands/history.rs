@@ -1,11 +1,13 @@
 use std::sync::Arc;
 
-use magpie_core::{ClipDetail, ClipId, ClipQuery, ClipSummary, Timestamp};
+use magpie_core::{
+    Capture, ClipDetail, ClipId, ClipQuery, ClipSummary, ClipboardContent, Timestamp,
+};
 use tauri::{AppHandle, Manager, State};
 
 use crate::error::CommandResult;
 use crate::state::{ClipboardState, HistoryState, PasteState};
-use crate::{events, popup};
+use crate::{capture, events, popup};
 
 #[tauri::command]
 pub(crate) async fn list_clips(
@@ -37,6 +39,45 @@ pub(crate) async fn copy_clip(app: AppHandle, id: ClipId, plain_text: bool) -> C
 #[tauri::command]
 pub(crate) async fn paste_clip(app: AppHandle, id: ClipId, plain_text: bool) -> CommandResult<()> {
     copy(&app, id, plain_text)?;
+    paste_into_previous_app(&app).await
+}
+
+/// Puts a text prepared in the popup on the clipboard: an edited clip or
+/// what an action made of one.
+#[tauri::command]
+pub(crate) async fn copy_text(app: AppHandle, text: String) -> CommandResult<()> {
+    write_text(&app, text)?;
+    popup::hide(&app);
+    Ok(())
+}
+
+/// Puts a text prepared in the popup on the clipboard and pastes it into
+/// the application the user was in.
+#[tauri::command]
+pub(crate) async fn paste_text(app: AppHandle, text: String) -> CommandResult<()> {
+    write_text(&app, text)?;
+    paste_into_previous_app(&app).await
+}
+
+/// Writes a prepared text and records it like any copy: the watcher skips
+/// Magpie's own writes, and a new text belongs in the history.
+fn write_text(app: &AppHandle, text: String) -> CommandResult<()> {
+    let content = ClipboardContent::plain_text(text);
+    app.state::<ClipboardState>().lock().write(&content)?;
+    capture::record(
+        app,
+        Capture {
+            content,
+            source: None,
+        },
+    );
+    Ok(())
+}
+
+/// Pastes what is on the clipboard into the application the user was in
+/// when the popup opened. If pasting is not possible, it stays on the
+/// clipboard for the user to paste.
+async fn paste_into_previous_app(app: &AppHandle) -> CommandResult<()> {
     let target = app.state::<PasteState>().take().map(Arc::new);
     // Focus can only be handed over from the thread whose window is in
     // front: the main thread, which owns the popup.
@@ -55,7 +96,7 @@ pub(crate) async fn paste_clip(app: AppHandle, id: ClipId, plain_text: bool) -> 
     }
     // Giving focus back usually hides the popup already; this covers a paste
     // that never left it.
-    popup::hide(&app);
+    popup::hide(app);
     Ok(())
 }
 

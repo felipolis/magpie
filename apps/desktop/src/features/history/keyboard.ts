@@ -11,6 +11,8 @@ export type PopupAction =
   /** Pick the selected clip: the chosen action, or the other one with `alternate`. */
   | { type: 'pick'; alternate: boolean; plainText: boolean }
   | { type: 'toggle-pin' }
+  /** Open the selected clip's text in the compose panel. */
+  | { type: 'edit' }
   | { type: 'delete' }
   | { type: 'escape' }
   | { type: 'open-settings' }
@@ -45,6 +47,8 @@ export function popupAction({ key, shiftKey, primaryModifier }: KeyPress): Popup
         return { type: 'pick', alternate: true, plainText: shiftKey };
       case 'p':
         return { type: 'toggle-pin' };
+      case 'e':
+        return { type: 'edit' };
       case 'backspace':
       case 'delete':
         return { type: 'delete' };

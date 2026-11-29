@@ -1,14 +1,15 @@
 //! The tray icon and its menu: the latest clips, pause, the widget, settings
 //! and quit.
 
-use magpie_core::{ClipKind, ClipQuery, ClipSummary};
+use magpie_core::{ClipKind, ClipQuery, ClipSummary, Sensitive};
 use tauri::menu::{CheckMenuItem, IsMenuItem, Menu, MenuEvent, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Manager, Wry};
 
 use crate::commands;
 use crate::state::HistoryState;
-use crate::{popup, settings_window};
+use crate::updates::UpdateState;
+use crate::{popup, settings_window, updates};
 
 const TRAY_ID: &str = "magpie";
 const TOOLTIP: &str = "Magpie";
@@ -26,6 +27,7 @@ const OPEN: &str = "tray:open";
 const PAUSE: &str = "tray:pause";
 const WIDGET: &str = "tray:widget";
 const SETTINGS: &str = "tray:settings";
+const UPDATE: &str = "tray:update";
 const QUIT: &str = "tray:quit";
 /// Menu ids of clips are this prefix followed by the clip id.
 const CLIP_PREFIX: &str = "tray:clip:";
@@ -87,6 +89,14 @@ fn menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
     )?;
     let settings = MenuItem::with_id(app, SETTINGS, "Settings…", true, None::<&str>)?;
     let quit = MenuItem::with_id(app, QUIT, "Quit Magpie", true, None::<&str>)?;
+    let update = app
+        .state::<UpdateState>()
+        .available()
+        .map(|update| {
+            let text = format!("Restart to update to {}", update.version);
+            MenuItem::with_id(app, UPDATE, text, true, None::<&str>)
+        })
+        .transpose()?;
     let first_separator = PredefinedMenuItem::separator(app)?;
     let second_separator = PredefinedMenuItem::separator(app)?;
 
@@ -95,18 +105,38 @@ fn menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
         items.extend(clips.iter().map(|item| item as &dyn IsMenuItem<Wry>));
         items.push(&second_separator);
     }
-    items.extend([&pause as &dyn IsMenuItem<Wry>, &widget, &settings, &quit]);
+    items.extend([&pause as &dyn IsMenuItem<Wry>, &widget, &settings]);
+    if let Some(update) = &update {
+        items.push(update);
+    }
+    items.push(&quit);
     Menu::with_items(app, &items)
 }
 
-/// A one-line description of a clip for the menu.
+/// A one-line description of a clip for the menu. Secrets are named, never
+/// shown.
 fn label(clip: &ClipSummary) -> String {
+    if let Some(secret) = clip.sensitive {
+        return format!("Hidden {}", secret_name(secret));
+    }
     let text = match (clip.kind, clip.image) {
         (ClipKind::Image, Some(size)) => format!("Image {} × {}", size.width, size.height),
         (ClipKind::Image, None) => "Image".to_owned(),
         _ => clip.summary.clone(),
     };
     shorten(&text, LABEL_MAX_CHARS)
+}
+
+fn secret_name(secret: Sensitive) -> &'static str {
+    match secret {
+        Sensitive::PrivateKey => "private key",
+        Sensitive::ApiKey => "API key",
+        Sensitive::Token => "access token",
+        Sensitive::CardNumber => "card number",
+        Sensitive::Cpf => "CPF",
+        Sensitive::Password => "password",
+        Sensitive::Secret => "secret",
+    }
 }
 
 fn shorten(text: &str, max_chars: usize) -> String {
@@ -141,6 +171,15 @@ fn on_menu_event(app: &AppHandle, event: MenuEvent) {
             commands::settings::set_widget_visible(app, !shown)
         }
         SETTINGS => settings_window::open(app).map_err(Into::into),
+        UPDATE => {
+            let app = app.clone();
+            tauri::async_runtime::spawn(async move {
+                if let Err(error) = updates::install(&app).await {
+                    tracing::error!(%error, "the update could not be installed");
+                }
+            });
+            Ok(())
+        }
         QUIT => {
             app.exit(0);
             Ok(())

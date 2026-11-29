@@ -5,7 +5,10 @@
 import { invoke } from '@tauri-apps/api/core';
 
 import type {
+  AiStatus,
+  AvailableUpdate,
   ClipDetail,
+  ClipFilter,
   ClipId,
   ClipQuery,
   ClipSummary,
@@ -33,6 +36,26 @@ export function copyClip(id: ClipId, plainText: boolean): Promise<void> {
  */
 export function pasteClip(id: ClipId, plainText: boolean): Promise<void> {
   return invoke('paste_clip', { id, plainText });
+}
+
+/** Puts a text prepared in the popup on the clipboard; the popup hides. */
+export function copyText(text: string): Promise<void> {
+  return invoke('copy_text', { text });
+}
+
+/** Puts a text prepared in the popup on the clipboard and pastes it. */
+export function pasteText(text: string): Promise<void> {
+  return invoke('paste_text', { text });
+}
+
+/** Opens a web page, an email or a phone call in its default app. */
+export function openUrl(url: string): Promise<void> {
+  return invoke('open_url', { url });
+}
+
+/** Shows a file or folder in the system's file manager. */
+export function revealPath(path: string): Promise<void> {
+  return invoke('reveal_path', { path });
 }
 
 export function setClipPinned(id: ClipId, pinned: boolean): Promise<void> {
@@ -75,6 +98,45 @@ export function openSettings(): Promise<void> {
 /** Opens the popup from the widget, or closes it when it is already open. */
 export function togglePopup(): Promise<void> {
   return invoke('toggle_popup');
+}
+
+export function getAiStatus(): Promise<AiStatus> {
+  return invoke('get_ai_status');
+}
+
+/** Turns local AI on (downloading what it needs once) or off (keeping its files). */
+export function setAiEnabled(enabled: boolean): Promise<AiStatus> {
+  return invoke('set_ai_enabled', { enabled });
+}
+
+/** Turns local AI off and deletes its files, freeing the space. */
+export function deleteAiFiles(): Promise<AiStatus> {
+  return invoke('delete_ai_files');
+}
+
+/** A text rewritten by the assistant as the instruction says. */
+export function assist(instruction: string, text: string): Promise<string> {
+  return invoke('assist', { instruction, text });
+}
+
+/** Clips related by meaning to a search, best first. */
+export function searchByMeaning(search: string, filter: ClipFilter): Promise<ClipSummary[]> {
+  return invoke('search_by_meaning', { search, filter });
+}
+
+/** The newer version found so far, if any. */
+export function getUpdate(): Promise<AvailableUpdate | null> {
+  return invoke('get_update');
+}
+
+/** Looks for a newer version now. */
+export function checkForUpdate(): Promise<AvailableUpdate | null> {
+  return invoke('check_for_update');
+}
+
+/** Installs the newer version and restarts Magpie into it. */
+export function installUpdate(): Promise<void> {
+  return invoke('install_update');
 }
 
 /** Shows the widget's menu at the pointer. */

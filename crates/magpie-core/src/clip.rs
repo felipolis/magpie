@@ -1,6 +1,7 @@
 use std::fmt;
 use std::str::FromStr;
 
+use magpie_detect::{ContentType, Sensitive};
 use rusqlite::ToSql;
 use rusqlite::types::{FromSql, FromSqlError, FromSqlResult, ToSqlOutput, ValueRef};
 use serde::{Deserialize, Serialize};
@@ -134,6 +135,10 @@ pub struct ImageSize {
 pub struct ClipSummary {
     pub id: ClipId,
     pub kind: ClipKind,
+    /// What a text clip is beyond being text, when a rule recognised it.
+    pub content_type: Option<ContentType>,
+    /// The kind of secret the clip holds; the interface hides its content.
+    pub sensitive: Option<Sensitive>,
     /// A single-line excerpt of the content, ready to display.
     pub summary: String,
     /// Whether the clip also carries HTML or RTF next to its plain text.
@@ -172,6 +177,10 @@ pub struct ClipDetail {
     pub text_truncated: bool,
     pub html: Option<String>,
     pub files: Vec<FileEntry>,
+    /// The text read from an image, once it was read and held any.
+    pub image_text: Option<String>,
+    /// What the assistant says an image shows, once described.
+    pub image_description: Option<String>,
 }
 
 #[cfg(test)]

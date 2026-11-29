@@ -9,9 +9,9 @@ use tauri::{AppHandle, Manager};
 use crate::events;
 use crate::state::HistoryState;
 
-/// How often expired clips are looked for. Retention is counted in days,
-/// so an hour keeps it accurate without waking up needlessly.
-const INTERVAL: Duration = Duration::from_secs(60 * 60);
+/// How often expired clips are looked for. Secrets live for minutes, so
+/// every minute keeps them from outstaying their time by more than that.
+const INTERVAL: Duration = Duration::from_secs(60);
 const THREAD_NAME: &str = "magpie-retention";
 
 /// Starts a background thread that applies retention once per interval,

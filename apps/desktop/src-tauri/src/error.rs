@@ -18,6 +18,30 @@ pub(crate) enum CommandError {
 
     #[error(transparent)]
     Window(#[from] tauri::Error),
+
+    #[error("it could not be opened: {0}")]
+    Open(#[from] tauri_plugin_opener::Error),
+
+    #[error("only web pages, email and phone links can be opened, not {0}")]
+    NotOpenable(String),
+
+    #[error("the update failed: {0}")]
+    Update(#[from] tauri_plugin_updater::Error),
+
+    #[error("there is no newer version to install")]
+    NoUpdate,
+
+    #[error(transparent)]
+    Ai(#[from] magpie_ai::Error),
+
+    #[error("search by meaning is not ready yet")]
+    MeaningNotReady,
+
+    #[error("the assistant is not ready yet")]
+    AssistantNotReady,
+
+    #[error("the AI files could not all be deleted: {0}")]
+    Files(String),
 }
 
 impl Serialize for CommandError {

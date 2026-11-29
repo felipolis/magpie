@@ -1,6 +1,7 @@
 //! The Magpie desktop app: the tray icon, the popup, the settings window,
 //! and the commands their interfaces call.
 
+mod ai;
 mod assets;
 mod capture;
 mod commands;
@@ -13,14 +14,17 @@ mod shortcut;
 mod state;
 mod theme;
 mod tray;
+mod updates;
 mod widget;
 
 use magpie_core::History;
-use tauri::{App, Manager};
+use tauri::{App, Manager, RunEvent};
 use tauri_plugin_window_state::StateFlags;
 use tracing_subscriber::EnvFilter;
 
+use crate::ai::AiState;
 use crate::state::{ClipboardState, HistoryState, PasteState};
+use crate::updates::UpdateState;
 
 /// The history database, inside the app's data folder.
 const DATABASE_FILE: &str = "history.sqlite3";
@@ -48,21 +52,35 @@ pub fn run() -> tauri::Result<()> {
             },
         ))
         .plugin(tauri_plugin_autostart::Builder::new().build())
+        .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(shortcut::plugin())
         .plugin(window_state_plugin())
         .register_asynchronous_uri_scheme_protocol(assets::SCHEME, assets::handle)
         .invoke_handler(tauri::generate_handler![
+            commands::ai::get_ai_status,
+            commands::ai::set_ai_enabled,
+            commands::ai::delete_ai_files,
+            commands::ai::search_by_meaning,
+            commands::ai::assist,
             commands::history::list_clips,
             commands::history::get_clip,
             commands::history::copy_clip,
             commands::history::paste_clip,
+            commands::history::copy_text,
+            commands::history::paste_text,
             commands::history::set_clip_pinned,
             commands::history::delete_clip,
             commands::history::clear_history,
+            commands::open::open_url,
+            commands::open::reveal_path,
             commands::settings::get_settings,
             commands::settings::update_settings,
             commands::settings::set_launch_at_login,
             commands::settings::list_sources,
+            commands::updates::get_update,
+            commands::updates::check_for_update,
+            commands::updates::install_update,
             commands::windows::hide_popup,
             commands::windows::open_settings,
             commands::windows::toggle_popup,
@@ -70,7 +88,13 @@ pub fn run() -> tauri::Result<()> {
         ])
         .on_window_event(popup::on_window_event)
         .setup(|app| setup(app).map_err(Into::into))
-        .run(tauri::generate_context!())
+        .build(tauri::generate_context!())?
+        .run(|app, event| {
+            if let RunEvent::Exit = event {
+                ai::stop(app);
+            }
+        });
+    Ok(())
 }
 
 fn setup(app: &mut App) -> Result<(), error::SetupError> {
@@ -78,13 +102,19 @@ fn setup(app: &mut App) -> Result<(), error::SetupError> {
     #[cfg(target_os = "macos")]
     app.set_activation_policy(tauri::ActivationPolicy::Accessory);
 
-    let history = History::open(&app.path().app_data_dir()?.join(DATABASE_FILE))?;
+    let data_folder = app.path().app_data_dir()?;
+    let history = History::open(&data_folder.join(DATABASE_FILE))?;
     let shortcut = history.settings().shortcut.clone();
     let show_widget = history.settings().show_widget;
     let theme = history.settings().theme;
     app.manage(HistoryState::new(history));
     theme::apply(app.handle(), theme);
     app.manage(PasteState::default());
+    app.manage(UpdateState::default());
+    app.manage(AiState::new(
+        &app.path().app_local_data_dir()?,
+        &data_folder,
+    ));
     app.manage(ClipboardState::new(capture::start(app.handle().clone())?));
 
     // Another application may own the shortcut; Magpie still runs, and the
@@ -95,6 +125,8 @@ fn setup(app: &mut App) -> Result<(), error::SetupError> {
     tray::create(app.handle())?;
     widget::sync(app.handle(), show_widget)?;
     retention::schedule(app.handle().clone());
+    updates::schedule(app.handle().clone());
+    ai::start(app.handle());
     Ok(())
 }
 

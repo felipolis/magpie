@@ -21,10 +21,11 @@ pub use clip::{
     ClipDetail, ClipId, ClipKind, ClipSummary, FileEntry, ImageSize, SourceId, SourceSummary,
 };
 pub use error::{Error, Result};
-pub use history::{History, RecordOutcome, SkipReason};
+pub use history::{History, RecordOutcome, Relevance, SkipReason, VectorInput};
+pub use magpie_detect::{ContentType, Sensitive};
 pub use query::{ClipFilter, ClipQuery};
 pub use settings::{
-    DEFAULT_SHORTCUT, HISTORY_LIMIT_RANGE, IgnoredApp, PickAction, RETENTION_DAYS_RANGE, Settings,
-    Theme,
+    DEFAULT_SHORTCUT, HISTORY_LIMIT_RANGE, IgnoredApp, PickAction, RETENTION_DAYS_RANGE,
+    SECRET_LIFETIME_MINUTES, SecretHandling, Settings, Theme,
 };
 pub use time::Timestamp;

@@ -1,12 +1,17 @@
 ---
 import {
+  faCalculator,
   faCircleCheck,
+  faEyeSlash,
   faFileLines,
   faFont,
   faImage,
   faLink,
   faLock,
   faMagnifyingGlass,
+  faPalette,
+  faPenToSquare,
+  faTable,
   faThumbtack,
 } from '@fortawesome/free-solid-svg-icons';
 import ClipCard from '../components/ClipCard.astro';
@@ -26,6 +31,15 @@ const PRIVACY = [
   'Copies password managers mark as private are never saved',
   'Pause it, or ignore any app',
 ];
+
+/** What Magpie recognises in a copy, and what it offers to do with it. */
+const TYPES = [
+  { icon: faPalette, label: '#1FA39A', action: 'As RGB' },
+  { icon: faTable, label: 'A CSV table', action: 'As Markdown' },
+  { icon: faCalculator, label: '12 × 3.5 + 10%', action: '= 46.2' },
+];
+
+const EDITS = ['Fix writing', 'Shorter', 'Spanish'];
 
 /** Matches the bird's size on the little desk. */
 const DESK_BIRD_WIDTH = 200;
@@ -130,6 +144,52 @@ const DESK_BIRD_WIDTH = 200;
           </span>
         </ClipCard>
       </article>
+
+      <article class="card types" data-reveal>
+        <h3>Knows what you copied</h3>
+        <p>
+          Colors, JSON, tables, dates, sums, emails, phone numbers, tracking codes: each shown the
+          way it reads best, with the actions it needs.
+        </p>
+        <ul class="type-list">
+          {TYPES.map((type) => (
+            <li>
+              <Icon icon={type.icon} />
+              <span class="type-label">{type.label}</span>
+              <span class="type-action">{type.action}</span>
+            </li>
+          ))}
+        </ul>
+      </article>
+
+      <article class="card edit" data-reveal style="--reveal-order: 1">
+        <span class="badge">
+          <Icon icon={faPenToSquare} />
+        </span>
+        <h3>Edit before pasting</h3>
+        <p>
+          Press <KeyCap mac="⌘">Ctrl</KeyCap>
+          <KeyCap>E</KeyCap> to change a clip before it lands, by hand or with a click. With the AI
+          on, it rewrites and translates too.
+        </p>
+        <ul class="chips" aria-label="Assistant actions">
+          {EDITS.map((edit) => (
+            <li>{edit}</li>
+          ))}
+        </ul>
+      </article>
+
+      <article class="card secrets" data-reveal style="--reveal-order: 2">
+        <span class="badge">
+          <Icon icon={faEyeSlash} />
+        </span>
+        <h3>Secrets stay hidden</h3>
+        <p>
+          Passwords, API keys, tokens and card numbers are named, never shown, and forgotten after
+          five minutes unless you pin them.
+        </p>
+        <ClipCard kind="text" title="Hidden password" meta="Secret · 3 min ago" />
+      </article>
     </div>
   </div>
 </section>
@@ -200,6 +260,54 @@ const DESK_BIRD_WIDTH = 200;
   .private,
   .pins {
     grid-column: span 3;
+  }
+
+  .types,
+  .edit,
+  .secrets {
+    grid-column: span 2;
+  }
+
+  .type-list,
+  .chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin: var(--space-2) 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .type-list {
+    flex-direction: column;
+  }
+
+  .type-list li {
+    --icon-size: var(--size-icon);
+
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    padding: var(--space-2) var(--space-3);
+    border: var(--border-width) solid var(--color-line);
+    border-radius: var(--radius-md);
+    background: var(--color-cream);
+    color: var(--color-ink-soft);
+  }
+
+  .type-label {
+    flex: 1;
+    font-weight: var(--weight-semibold);
+  }
+
+  .type-action,
+  .chips li {
+    padding: var(--space-1) var(--space-3);
+    border-radius: var(--radius-full);
+    background: var(--color-accent-soft);
+    color: var(--color-accent);
+    font-size: var(--text-sm);
+    font-weight: var(--weight-semibold);
   }
 
   /* The shortcut, played key by key. */
@@ -407,8 +515,14 @@ const DESK_BIRD_WIDTH = 200;
     .search,
     .kinds,
     .private,
-    .pins {
+    .pins,
+    .types,
+    .edit {
       grid-column: span 1;
+    }
+
+    .secrets {
+      grid-column: span 2;
     }
   }
 
@@ -423,7 +537,10 @@ const DESK_BIRD_WIDTH = 200;
     .search,
     .kinds,
     .private,
-    .pins {
+    .pins,
+    .types,
+    .edit,
+    .secrets {
       grid-column: auto;
       padding: var(--space-6);
     }

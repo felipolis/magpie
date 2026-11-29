@@ -85,12 +85,18 @@ jobs:
       - uses: tauri-apps/tauri-action@v1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Signs the update bundles; installed copies only accept updates
+          # signed with this key (its public half is in tauri.conf.json).
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
           # The app lives in a pnpm workspace; build it with its own Tauri CLI.
           projectPath: apps/desktop
           tauriScript: pnpm tauri
           releaseId: ${{ needs.release-please.outputs.id }}
           args: ${{ matrix.args }}
+          # Update Windows copies with the setup.exe the site recommends, not the MSI.
+          updaterJsonPreferNsis: true
 
   publish:
     name: Publish release

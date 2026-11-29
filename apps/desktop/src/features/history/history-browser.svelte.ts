@@ -13,9 +13,17 @@ export interface HistoryApi {
   getClip(id: ClipId): Promise<ClipDetail>;
   copyClip(id: ClipId, plainText: boolean): Promise<void>;
   pasteClip(id: ClipId, plainText: boolean): Promise<void>;
+  copyText(text: string): Promise<void>;
+  pasteText(text: string): Promise<void>;
+  searchByMeaning(search: string, filter: ClipFilter): Promise<ClipSummary[]>;
   setClipPinned(id: ClipId, pinned: boolean): Promise<void>;
   deleteClip(id: ClipId): Promise<void>;
 }
+
+/** Searches shorter than this are not looked up by meaning. */
+const MIN_MEANING_CHARS = 3;
+/** Typing pauses this long before a search is looked up by meaning. */
+const MEANING_DELAY_MS = 300;
 
 /** How many clips each request loads; more arrive as the list scrolls. */
 export const PAGE_SIZE = 100;
@@ -35,15 +43,24 @@ export class HistoryBrowser {
   /** Whether a list has arrived yet, so an empty one means an empty history. */
   loaded = $state(false);
   error = $state<string | null>(null);
+  /** Whether search by meaning is ready to add related clips. */
+  meaningReady = $state(false);
+  /**
+   * Where the clips related by meaning start in `clips`, after every literal
+   * match; `null` when there are none.
+   */
+  relatedFrom = $state<number | null>(null);
 
   readonly selected = $derived(this.clips.find((clip) => clip.id === this.selectedId) ?? null);
 
   readonly #api: HistoryApi;
+  readonly #meaningDelayMs: number;
   #listRequest = 0;
   #detailRequest = 0;
 
-  constructor(api: HistoryApi) {
+  constructor(api: HistoryApi, { meaningDelayMs = MEANING_DELAY_MS } = {}) {
     this.#api = api;
+    this.#meaningDelayMs = meaningDelayMs;
   }
 
   /** Reloads the first page, keeping the selection when it is still listed. */
@@ -54,10 +71,12 @@ export class HistoryBrowser {
       return;
     }
     this.clips = clips;
+    this.relatedFrom = null;
     this.hasMore = clips.length === PAGE_SIZE;
     this.loaded = true;
     const kept = clips.some((clip) => clip.id === this.selectedId);
     await this.select(kept ? this.selectedId : (clips[0]?.id ?? null));
+    await this.#addRelated(request);
   }
 
   /** Appends the next page, when there is one. */
@@ -72,6 +91,39 @@ export class HistoryBrowser {
     }
     this.clips = [...this.clips, ...page];
     this.hasMore = page.length === PAGE_SIZE;
+    await this.#addRelated(request);
+  }
+
+  /**
+   * Once every literal match is listed, adds the clips related by meaning
+   * that are not among them. A failure only means no related clips.
+   */
+  async #addRelated(request: number): Promise<void> {
+    const search = this.search.trim();
+    if (!this.meaningReady || this.hasMore || search.length < MIN_MEANING_CHARS) {
+      return;
+    }
+    await new Promise((resolve) => setTimeout(resolve, this.#meaningDelayMs));
+    if (request !== this.#listRequest) {
+      return;
+    }
+    let related: ClipSummary[];
+    try {
+      related = await this.#api.searchByMeaning(search, this.filter);
+    } catch {
+      return;
+    }
+    if (request !== this.#listRequest) {
+      return;
+    }
+    const added = related.filter((clip) => !this.clips.some((listed) => listed.id === clip.id));
+    if (added.length > 0) {
+      this.relatedFrom = this.clips.length;
+      this.clips = [...this.clips, ...added];
+      if (this.selectedId === null) {
+        await this.select(added[0]?.id ?? null);
+      }
+    }
   }
 
   /** Starts over: empty search, every kind, first clip selected. */
@@ -134,6 +186,13 @@ export class HistoryBrowser {
     }
     await this.#attempt(() =>
       action === 'paste' ? this.#api.pasteClip(id, plainText) : this.#api.copyClip(id, plainText),
+    );
+  }
+
+  /** Pastes or copies a text prepared in the compose panel. */
+  async pickText(action: PickAction, text: string): Promise<void> {
+    await this.#attempt(() =>
+      action === 'paste' ? this.#api.pasteText(text) : this.#api.copyText(text),
     );
   }
 

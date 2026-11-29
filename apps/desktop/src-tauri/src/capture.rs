@@ -13,7 +13,9 @@ pub(crate) fn start(app: AppHandle) -> magpie_clipboard::Result<SystemClipboard>
     SystemClipboard::watch(move |capture| record(&app, capture))
 }
 
-fn record(app: &AppHandle, capture: Capture) {
+/// Records a copy, as the watcher does for every clipboard change. Magpie's
+/// own writes are not seen by the watcher, so new text it writes comes here.
+pub(crate) fn record(app: &AppHandle, capture: Capture) {
     let outcome = app
         .state::<HistoryState>()
         .lock()

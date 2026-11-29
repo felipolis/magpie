@@ -5,15 +5,29 @@
   import GeneralSection from '$features/settings/GeneralSection.svelte';
   import HistorySection from '$features/settings/HistorySection.svelte';
   import PrivacySection from '$features/settings/PrivacySection.svelte';
+  import LocalAiSection from '$features/settings/LocalAiSection.svelte';
   import { SettingsEditor } from '$features/settings/settings-editor.svelte';
+  import { UpdateStatus } from '$features/updates/update-status.svelte';
+  import { LocalAi } from '$features/ai/local-ai.svelte';
   import {
+    checkForUpdate,
+    getAiStatus,
     clearHistory,
     getSettings,
+    getUpdate,
+    installUpdate,
     listSources,
+    setAiEnabled,
+    deleteAiFiles,
     setLaunchAtLogin,
     updateSettings,
   } from '$lib/ipc/commands';
-  import { onHistoryChanged, onSettingsChanged } from '$lib/ipc/events';
+  import {
+    onAiStatusChanged,
+    onHistoryChanged,
+    onSettingsChanged,
+    onUpdateAvailable,
+  } from '$lib/ipc/events';
   import { applyTheme, followSystemTheme } from '$lib/theme';
   import BrandMark from '$lib/ui/BrandMark.svelte';
 
@@ -24,6 +38,8 @@
     listSources,
     clearHistory,
   });
+  const ai = new LocalAi({ getAiStatus, setAiEnabled, deleteAiFiles, onAiStatusChanged });
+  const updates = new UpdateStatus({ getUpdate, checkForUpdate, installUpdate, onUpdateAvailable });
 
   $effect(() => {
     if (editor.view) {
@@ -37,6 +53,8 @@
     const subscriptions = [
       onSettingsChanged(() => void editor.load()),
       onHistoryChanged(() => void editor.load()),
+      updates.watch(),
+      ai.watch(),
     ];
     void editor.load();
 
@@ -65,7 +83,8 @@
   <GeneralSection {editor} />
   <HistorySection {editor} />
   <PrivacySection {editor} />
-  <AboutSection />
+  <LocalAiSection {ai} />
+  <AboutSection {editor} {updates} />
 </main>
 
 <style>

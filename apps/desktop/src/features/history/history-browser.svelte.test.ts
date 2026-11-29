@@ -17,12 +17,22 @@ function clip(id: ClipId, summary = `clip ${String(id)}`): ClipSummary {
     createdAt: 0,
     copiedAt: 0,
     copyCount: 1,
+    contentType: null,
+    sensitive: null,
     sizeBytes: summary.length,
   };
 }
 
 function detail(summary: ClipSummary): ClipDetail {
-  return { ...summary, text: summary.summary, textTruncated: false, html: null, files: [] };
+  return {
+    ...summary,
+    text: summary.summary,
+    textTruncated: false,
+    html: null,
+    files: [],
+    imageText: null,
+    imageDescription: null,
+  };
 }
 
 /** An in-memory history answering queries like the Rust side does. */
@@ -42,6 +52,10 @@ function fakeApi(clips: ClipSummary[]) {
     }),
     copyClip: vi.fn(() => Promise.resolve()),
     pasteClip: vi.fn(() => Promise.resolve()),
+    copyText: vi.fn(() => Promise.resolve()),
+    pasteText: vi.fn(() => Promise.resolve()),
+    related: [] as ClipSummary[],
+    searchByMeaning: vi.fn(() => Promise.resolve(api.related)),
     setClipPinned: vi.fn(() => Promise.resolve()),
     deleteClip: vi.fn((id: ClipId) => {
       api.clips = api.clips.filter((candidate) => candidate.id !== id);
@@ -164,6 +178,43 @@ describe('HistoryBrowser', () => {
 
     expect(api.pasteClip).toHaveBeenCalledWith(1, false);
     expect(api.copyClip).toHaveBeenCalledWith(1, true);
+  });
+
+  it('pastes or copies a prepared text as asked', async () => {
+    const api = fakeApi(ids(1));
+    const browser = new HistoryBrowser(api);
+
+    await browser.pickText('paste', 'edited');
+    await browser.pickText('copy', 'converted');
+
+    expect(api.pasteText).toHaveBeenCalledWith('edited');
+    expect(api.copyText).toHaveBeenCalledWith('converted');
+  });
+
+  it('adds clips related by meaning after every literal match', async () => {
+    const api = fakeApi([clip(1, 'apple pie'), clip(2, 'banana bread')]);
+    api.related = [clip(1, 'apple pie'), clip(3, 'cherry tart')];
+    const browser = new HistoryBrowser(api, { meaningDelayMs: 0 });
+    browser.meaningReady = true;
+
+    await browser.setSearch('apple');
+
+    expect(browser.clips.map((summary) => summary.id)).toEqual([1, 3]);
+    expect(browser.relatedFrom).toBe(1);
+    expect(api.searchByMeaning).toHaveBeenCalledWith('apple', 'all');
+  });
+
+  it('looks up nothing by meaning when it is off or the search is short', async () => {
+    const api = fakeApi([clip(1, 'apple pie')]);
+    api.related = [clip(3, 'cherry tart')];
+    const browser = new HistoryBrowser(api, { meaningDelayMs: 0 });
+
+    await browser.setSearch('apple');
+    browser.meaningReady = true;
+    await browser.setSearch('ap');
+
+    expect(api.searchByMeaning).not.toHaveBeenCalled();
+    expect(browser.relatedFrom).toBeNull();
   });
 
   it('pins the selected clip', async () => {

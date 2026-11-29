@@ -1,13 +1,18 @@
+mod index;
+
+pub use index::{Relevance, VectorInput};
+
 use std::path::{Path, PathBuf};
 
+use magpie_detect::{content_type, sensitive};
 use rusqlite::Connection;
 
 use crate::capture::{Capture, ClipboardContent, PngImage};
 use crate::classify::{classify, file_name, truncate_chars};
-use crate::clip::{ClipDetail, ClipId, ClipSummary, FileEntry, SourceId, SourceSummary};
+use crate::clip::{ClipDetail, ClipId, ClipKind, ClipSummary, FileEntry, SourceId, SourceSummary};
 use crate::error::Result;
 use crate::query::ClipQuery;
-use crate::settings::Settings;
+use crate::settings::{SECRET_LIFETIME_MINUTES, SecretHandling, Settings};
 use crate::storage::{Database, clips, settings as stored_settings, sources};
 use crate::thumbnail::thumbnail;
 use crate::time::Timestamp;
@@ -39,6 +44,8 @@ pub enum SkipReason {
     /// Nothing Magpie can keep, such as blank text or an unknown format.
     Empty,
     TooLarge,
+    /// A secret, which the user asked Magpie never to save.
+    Secret,
 }
 
 /// The clipboard history: every rule about what is kept, and for how long.
@@ -66,8 +73,9 @@ impl History {
         Self::load(Database::open_in_memory()?)
     }
 
-    fn load(database: Database) -> Result<Self> {
+    fn load(mut database: Database) -> Result<Self> {
         let settings = stored_settings::load(database.connection())?.unwrap_or_default();
+        detect_existing(&mut database)?;
         Ok(Self { database, settings })
     }
 
@@ -109,6 +117,9 @@ impl History {
         let Some(draft) = classify(capture.content) else {
             return Ok(RecordOutcome::Skipped(SkipReason::Empty));
         };
+        if draft.sensitive.is_some() && self.settings.secrets == SecretHandling::DontSave {
+            return Ok(RecordOutcome::Skipped(SkipReason::Secret));
+        }
         if draft.size_bytes() > MAX_CLIP_BYTES {
             return Ok(RecordOutcome::Skipped(SkipReason::TooLarge));
         }
@@ -186,6 +197,8 @@ impl History {
                 .html
                 .filter(|html| html.len() <= PREVIEW_HTML_MAX_BYTES),
             files,
+            image_text: self.image_text(id)?,
+            image_description: self.image_description(id)?,
         })
     }
 
@@ -285,9 +298,26 @@ impl History {
 
 fn apply_retention(connection: &Connection, settings: &Settings, now: Timestamp) -> Result<usize> {
     let cutoff = settings.retention_days.map(|days| now.days_before(days));
-    let removed = clips::enforce_retention(connection, settings.history_limit, cutoff)?;
+    let mut removed = clips::enforce_retention(connection, settings.history_limit, cutoff)?;
+    if settings.secrets == SecretHandling::ForgetSoon {
+        removed += clips::forget_secrets(connection, now.minutes_before(SECRET_LIFETIME_MINUTES))?;
+    }
     sources::remove_unused(connection)?;
     Ok(removed)
+}
+
+/// Examines the clips recorded before detection existed, once.
+fn detect_existing(database: &mut Database) -> Result<()> {
+    let transaction = database.transaction()?;
+    for (id, kind, text) in clips::undetected(&transaction)? {
+        let detected_type = (kind == ClipKind::Text)
+            .then(|| content_type(&text))
+            .flatten();
+        clips::set_detection(&transaction, id, detected_type, sensitive(&text))?;
+    }
+    clips::mark_textless_detected(&transaction)?;
+    transaction.commit()?;
+    Ok(())
 }
 
 #[cfg(test)]
@@ -298,6 +328,7 @@ mod tests {
     use crate::error::Error;
     use crate::query::ClipFilter;
     use crate::settings::IgnoredApp;
+    use magpie_detect::{ContentType, Sensitive};
 
     const MINUTE: i64 = 60_000;
     const NO_SUMMARIES: [&str; 0] = [];
@@ -779,5 +810,117 @@ mod tests {
 
         assert_eq!(reopened.settings().history_limit, 42);
         assert_eq!(search(&reopened, ""), ["kept"]);
+    }
+
+    #[test]
+    fn text_clips_record_what_they_are() {
+        let mut history = history();
+        let json = added(history.record(text(r#"{"a": 1}"#), at(0)).expect("record"));
+        let link = added(
+            history
+                .record(text("https://example.com"), at(1))
+                .expect("record"),
+        );
+        let plain = added(history.record(text("hello there"), at(2)).expect("record"));
+        let type_of = |id| history.detail(id).expect("detail").summary.content_type;
+        assert_eq!(type_of(json), Some(ContentType::Json));
+        assert_eq!(type_of(link), None);
+        assert_eq!(type_of(plain), None);
+    }
+
+    #[test]
+    fn secrets_are_marked() {
+        let mut history = history();
+        let id = added(
+            history
+                .record(text("AKIAIOSFODNN7EXAMPLE"), at(0))
+                .expect("record"),
+        );
+        assert_eq!(
+            history.detail(id).expect("detail").summary.sensitive,
+            Some(Sensitive::ApiKey)
+        );
+    }
+
+    #[test]
+    fn secrets_are_forgotten_soon_unless_pinned() {
+        let mut history = history();
+        let secret = added(
+            history
+                .record(text("4111 1111 1111 1111"), at(0))
+                .expect("record"),
+        );
+        let pinned = added(
+            history
+                .record(text("529.982.247-25"), at(0))
+                .expect("record"),
+        );
+        history.set_pinned(pinned, true).expect("pin");
+        let kept = added(history.record(text("hello"), at(0)).expect("record"));
+
+        let lifetime = i64::from(SECRET_LIFETIME_MINUTES);
+        history
+            .apply_retention(at(lifetime - 1))
+            .expect("retention");
+        assert!(history.detail(secret).is_ok());
+
+        history
+            .apply_retention(at(lifetime + 1))
+            .expect("retention");
+        assert!(matches!(
+            history.detail(secret),
+            Err(Error::ClipNotFound(_))
+        ));
+        assert!(history.detail(pinned).is_ok());
+        assert!(history.detail(kept).is_ok());
+    }
+
+    #[test]
+    fn secrets_can_be_skipped_or_kept() {
+        let mut history = history();
+        let mut settings = history.settings().clone();
+        settings.secrets = SecretHandling::DontSave;
+        history
+            .update_settings(settings.clone(), at(0))
+            .expect("settings");
+        assert_eq!(
+            history
+                .record(text("Tr0ub4dor&3x!"), at(0))
+                .expect("record"),
+            RecordOutcome::Skipped(SkipReason::Secret)
+        );
+
+        settings.secrets = SecretHandling::Keep;
+        history.update_settings(settings, at(0)).expect("settings");
+        let id = added(
+            history
+                .record(text("Tr0ub4dor&3x!"), at(0))
+                .expect("record"),
+        );
+        history.apply_retention(at(60)).expect("retention");
+        assert!(history.detail(id).is_ok());
+    }
+
+    #[test]
+    fn clips_from_before_detection_are_examined_when_the_history_opens() {
+        let folder = tempfile::tempdir().expect("temporary folder");
+        let path = folder.path().join("history.sqlite3");
+        let id = {
+            let mut history = History::open(&path).expect("history opens");
+            let id = added(history.record(text("#1FA39A"), at(0)).expect("record"));
+            history
+                .connection()
+                .execute(
+                    "UPDATE clips SET content_type = NULL, detected = 0 WHERE id = ?1",
+                    [id],
+                )
+                .expect("forget the detection");
+            id
+        };
+        let history = History::open(&path).expect("history reopens");
+        assert_eq!(
+            history.detail(id).expect("detail").summary.content_type,
+            Some(ContentType::Color)
+        );
     }
 }

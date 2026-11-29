@@ -14,6 +14,7 @@
   --font-ui:
     'Segoe UI Variable Text', 'Segoe UI', -apple-system, BlinkMacSystemFont, 'SF Pro Text',
     system-ui, Ubuntu, Cantarell, 'Noto Sans', sans-serif;
+  --font-mono: 'Cascadia Code', 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace;
 
   --text-xs: 0.75rem; /* 12px: keyboard hints, badges */
   --text-sm: 0.8125rem; /* 13px: secondary lines */
@@ -71,8 +72,12 @@
   --size-brand-mark: 2.5rem;
   --size-brand-mark-lg: 3.5rem;
   --size-illustration: 12rem;
+  /* Labels beside values in previews: a colour's notations, a date's formats. */
+  --size-value-label: 6rem;
+  --size-color-swatch: 6rem;
   --size-sheen-line: 2px;
   --size-selection-bar: 3px;
+  --size-progress: 0.375rem;
   --icon-stroke: 1.75;
 
   /* Motion */
@@ -154,6 +159,14 @@
   --color-kind-image-soft: rgb(26 138 130 / 11%);
   --color-kind-files: #a8691b;
   --color-kind-files-soft: rgb(168 105 27 / 12%);
+
+  /* Syntax highlighting, drawn from the kind colors and the sheen. */
+  --color-code-keyword: #5b45b8;
+  --color-code-string: #1a7a73;
+  --color-code-number: #9a5d12;
+  --color-code-comment: #7a808a;
+  --color-code-title: #2f66d0;
+  --color-code-attribute: #a63d55;
   /* Formatted clips are previewed as a document on paper, in both themes. */
   --color-document-background: #ffffff;
   --color-document-text: #15191f;
@@ -193,6 +206,13 @@
   --color-kind-image-soft: rgb(76 196 185 / 13%);
   --color-kind-files: #e0a352;
   --color-kind-files-soft: rgb(224 163 82 / 13%);
+
+  --color-code-keyword: #b2a6f2;
+  --color-code-string: #5fcfc4;
+  --color-code-number: #e7b06a;
+  --color-code-comment: #7d838e;
+  --color-code-title: #8eb2ff;
+  --color-code-attribute: #f095a8;
   --shadow-sm: 0 1px 2px rgb(0 0 0 / 30%);
   --shadow-md: 0 8px 24px rgb(0 0 0 / 45%);
   --color-backdrop: rgb(0 0 0 / 50%);

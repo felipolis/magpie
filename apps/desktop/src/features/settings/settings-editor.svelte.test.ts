@@ -13,6 +13,9 @@ const SETTINGS: Settings = {
   ignoredApps: [],
   pickAction: 'paste',
   showWidget: true,
+  secrets: 'forgetSoon',
+  checkForUpdates: true,
+  localAi: false,
 };
 
 function view(settings: Settings, launchAtLogin = false): SettingsView {
@@ -23,6 +26,7 @@ function view(settings: Settings, launchAtLogin = false): SettingsView {
     defaultShortcut: 'Alt+Shift+V',
     limits: { historyLimit: { min: 10, max: 10_000 }, retentionDays: { min: 1, max: 3_650 } },
     pasteUnavailable: null,
+    secretLifetimeMinutes: 5,
   };
 }
 
