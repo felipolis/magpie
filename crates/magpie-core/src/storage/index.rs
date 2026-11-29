@@ -25,6 +25,10 @@ pub struct Relevance {
     /// How many standard deviations above the mean similarity, across the
     /// clips searched, a related clip must be.
     pub min_standout: f32,
+    /// Added to the similarity of images: a written query is always a bit
+    /// less like an image than like a text, which would otherwise keep
+    /// matching images from standing out among texts.
+    pub image_offset: f32,
 }
 
 /// What a model is given to make a clip's vector.
@@ -204,7 +208,7 @@ pub(crate) fn similar(
     relevance: Relevance,
 ) -> Result<Vec<(ClipId, f32)>> {
     let mut sql = String::from(
-        "SELECT v.clip_id, v.vector FROM clip_vectors AS v
+        "SELECT v.clip_id, v.vector, c.kind = 'image' FROM clip_vectors AS v
          JOIN clips AS c ON c.id = v.clip_id
          WHERE v.model = ? AND c.sensitive IS NULL",
     );
@@ -213,10 +217,17 @@ pub(crate) fn similar(
     let mut statement = connection.prepare(&sql)?;
     let mut scored = statement
         .query_map(params_from_iter(parameters), |row| {
-            Ok((row.get::<_, ClipId>(0)?, row.get::<_, Vec<u8>>(1)?))
+            Ok((
+                row.get::<_, ClipId>(0)?,
+                row.get::<_, Vec<u8>>(1)?,
+                row.get::<_, bool>(2)?,
+            ))
         })?
         .filter_map(|row| match row {
-            Ok((id, bytes)) => dot(query, &bytes).map(|similarity| Ok((id, similarity))),
+            Ok((id, bytes, image)) => dot(query, &bytes).map(|similarity| {
+                let offset = if image { relevance.image_offset } else { 0.0 };
+                Ok((id, similarity + offset))
+            }),
             Err(error) => Some(Err(error)),
         })
         .collect::<rusqlite::Result<Vec<_>>>()?;

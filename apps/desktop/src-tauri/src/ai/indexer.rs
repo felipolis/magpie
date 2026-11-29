@@ -26,11 +26,14 @@ const THREAD_NAME: &str = "magpie-indexer";
 /// At most this many clips are offered as related by meaning.
 const MEANING_LIMIT: usize = 20;
 /// When a clip is related to a search. Measured on `EmbeddingGemma` 2:
-/// unrelated images score about 0.59 and unrelated texts about 0.65 against
-/// a query, while matches stand well above the rest of the history.
+/// unrelated texts score about 0.65 against a query, while matches stand
+/// well above the rest of the history. A query scores images about 0.03
+/// lower than texts on average (a ship screenshot: 0.72 for "navio", while
+/// the texts averaged 0.66), so images get that back before comparing.
 const RELEVANCE: Relevance = Relevance {
     min_similarity: 0.6,
     min_standout: 2.0,
+    image_offset: 0.03,
 };
 
 pub(super) fn start(app: AppHandle) {

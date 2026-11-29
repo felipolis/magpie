@@ -192,6 +192,7 @@ mod tests {
         let relevance = Relevance {
             min_similarity,
             min_standout: 0.0,
+            image_offset: 0.0,
         };
         history
             .similar(MODEL, &unit(query), ClipFilter::All, 10, relevance)
@@ -333,6 +334,7 @@ mod tests {
         let strict = Relevance {
             min_similarity: 0.5,
             min_standout: 2.0,
+            image_offset: 0.0,
         };
 
         let related = history
@@ -356,6 +358,7 @@ mod tests {
         let strict = Relevance {
             min_similarity: 0.5,
             min_standout: 2.0,
+            image_offset: 0.0,
         };
 
         let related = history
@@ -363,6 +366,45 @@ mod tests {
             .unwrap();
 
         assert_eq!(related.len(), 0);
+    }
+
+    #[test]
+    fn images_are_lifted_to_compare_with_texts() {
+        let mut history = history();
+        for index in 0..10_u8 {
+            let id = text(&mut history, &format!("note {index}"));
+            let tilt = f32::from(index) * 0.02;
+            history
+                .set_vector(id, MODEL, &unit([0.6, 0.8 + tilt]))
+                .unwrap();
+        }
+        // An image only a little more alike than the notes, as images are.
+        let picture = image(&mut history);
+        history
+            .set_vector(picture, MODEL, &unit([0.58, 0.81]))
+            .unwrap();
+        let relevance = |image_offset| Relevance {
+            min_similarity: 0.5,
+            min_standout: 2.0,
+            image_offset,
+        };
+        let related = |image_offset| {
+            history
+                .similar(
+                    MODEL,
+                    &unit([1.0, 0.0]),
+                    ClipFilter::All,
+                    10,
+                    relevance(image_offset),
+                )
+                .unwrap()
+                .into_iter()
+                .map(|(clip, _)| clip.id)
+                .collect::<Vec<_>>()
+        };
+
+        assert_eq!(related(0.0), NO_IDS);
+        assert_eq!(related(0.2), [picture]);
     }
 
     #[test]
