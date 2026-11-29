@@ -11,24 +11,22 @@ use crate::storage::clips::push_filter;
 
 /// Bytes in one stored vector component.
 const F32_BYTES: usize = size_of::<f32>();
-/// The spread of similarities is never taken as smaller than this, so a
-/// history of near-identical clips does not make every one stand out.
-const MIN_SPREAD: f32 = 0.01;
+/// Vectors shorter than this are taken as having no direction at all.
+const MIN_LENGTH: f32 = 1e-6;
 
-/// What makes a clip related to a query. Embedding models give even
-/// unrelated texts a fair similarity, so a match must also stand out from
-/// how alike the query is to the history as a whole.
+/// What makes a clip related to a query.
+///
+/// Embedding models put every vector near a shared direction, so raw
+/// similarities all look alike and a few generic clips seem close to any
+/// query. Similarities are therefore taken after removing what the clips
+/// searched have in common (their mean vector), which leaves what sets each
+/// one apart.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Relevance {
-    /// The least similarity a related clip has.
+    /// The least similarity, after that correction, a related clip has.
     pub min_similarity: f32,
-    /// How many standard deviations above the mean similarity, across the
-    /// clips searched, a related clip must be.
-    pub min_standout: f32,
-    /// Added to the similarity of images: a written query is always a bit
-    /// less like an image than like a text, which would otherwise keep
-    /// matching images from standing out among texts.
-    pub image_offset: f32,
+    /// The least part of the best match's similarity a related clip has.
+    pub min_share_of_best: f32,
 }
 
 /// What a model is given to make a clip's vector.
@@ -198,7 +196,7 @@ pub(crate) fn forget_vectors(connection: &Connection) -> Result<()> {
 }
 
 /// The clips related in meaning to a query vector, closest first, with
-/// their similarity.
+/// their similarity as [`Relevance`] measures it.
 pub(crate) fn similar(
     connection: &Connection,
     model: &str,
@@ -208,71 +206,81 @@ pub(crate) fn similar(
     relevance: Relevance,
 ) -> Result<Vec<(ClipId, f32)>> {
     let mut sql = String::from(
-        "SELECT v.clip_id, v.vector, c.kind = 'image' FROM clip_vectors AS v
+        "SELECT v.clip_id, v.vector FROM clip_vectors AS v
          JOIN clips AS c ON c.id = v.clip_id
          WHERE v.model = ? AND c.sensitive IS NULL",
     );
     let mut parameters = vec![Value::Text(model.to_owned())];
     push_filter(&mut sql, &mut parameters, filter);
     let mut statement = connection.prepare(&sql)?;
-    let mut scored = statement
+    let vectors = statement
         .query_map(params_from_iter(parameters), |row| {
-            Ok((
-                row.get::<_, ClipId>(0)?,
-                row.get::<_, Vec<u8>>(1)?,
-                row.get::<_, bool>(2)?,
-            ))
+            Ok((row.get::<_, ClipId>(0)?, row.get::<_, Vec<u8>>(1)?))
         })?
         .filter_map(|row| match row {
-            Ok((id, bytes, image)) => dot(query, &bytes).map(|similarity| {
-                let offset = if image { relevance.image_offset } else { 0.0 };
-                Ok((id, similarity + offset))
-            }),
+            Ok((id, bytes)) => decode(&bytes, query.len()).map(|vector| Ok((id, vector))),
             Err(error) => Some(Err(error)),
         })
         .collect::<rusqlite::Result<Vec<_>>>()?;
-    let (mean, spread) = mean_and_spread(&scored);
+    let common = mean(&vectors, query.len());
+    let query = apart(query, &common);
+    let mut scored: Vec<(ClipId, f32)> = vectors
+        .iter()
+        .map(|(id, vector)| (*id, dot(&query, &apart(vector, &common))))
+        .collect();
+    let best = scored
+        .iter()
+        .map(|&(_, similarity)| similarity)
+        .fold(f32::MIN, f32::max);
     scored.retain(|&(_, similarity)| {
-        similarity >= relevance.min_similarity
-            && (similarity - mean) / spread >= relevance.min_standout
+        similarity >= relevance.min_similarity && similarity >= best * relevance.min_share_of_best
     });
     scored.sort_by(|first, second| second.1.total_cmp(&first.1));
     scored.truncate(limit);
     Ok(scored)
 }
 
-/// The mean similarity and its standard deviation, floored at [`MIN_SPREAD`].
-#[expect(
-    clippy::cast_precision_loss,
-    reason = "a history holds at most a few thousand clips, far below 2^23"
-)]
-fn mean_and_spread(scored: &[(ClipId, f32)]) -> (f32, f32) {
-    if scored.is_empty() {
-        return (0.0, MIN_SPREAD);
-    }
-    let count = scored.len() as f32;
-    let mean = scored.iter().map(|(_, similarity)| similarity).sum::<f32>() / count;
-    let variance = scored
-        .iter()
-        .map(|(_, similarity)| (similarity - mean).powi(2))
-        .sum::<f32>()
-        / count;
-    (mean, variance.sqrt().max(MIN_SPREAD))
-}
-
-/// The dot product of a vector and a stored one: their cosine similarity,
-/// both being of unit length. A stored vector of another size (such as the
-/// empty one of a clip that could not be embedded) is not compared.
-fn dot(query: &[f32], stored: &[u8]) -> Option<f32> {
-    if stored.len() != query.len() * F32_BYTES {
+/// A stored vector of the query's size; others (such as the empty one of a
+/// clip that could not be embedded) are not compared.
+fn decode(stored: &[u8], dimensions: usize) -> Option<Vec<f32>> {
+    if stored.len() != dimensions * F32_BYTES {
         return None;
     }
     let (chunks, _) = stored.as_chunks::<F32_BYTES>();
     Some(
         chunks
             .iter()
-            .zip(query)
-            .map(|(bytes, value)| f32::from_le_bytes(*bytes) * value)
-            .sum(),
+            .map(|bytes| f32::from_le_bytes(*bytes))
+            .collect(),
     )
+}
+
+/// The mean of the vectors: the direction they share.
+#[expect(
+    clippy::cast_precision_loss,
+    reason = "a history holds at most a few thousand clips, far below 2^23"
+)]
+fn mean(vectors: &[(ClipId, Vec<f32>)], dimensions: usize) -> Vec<f32> {
+    let mut sum = vec![0.0; dimensions];
+    for (_, vector) in vectors {
+        for (total, value) in sum.iter_mut().zip(vector) {
+            *total += value;
+        }
+    }
+    let count = vectors.len().max(1) as f32;
+    sum.into_iter().map(|total| total / count).collect()
+}
+
+/// What sets a vector apart from the shared direction, at unit length.
+fn apart(vector: &[f32], common: &[f32]) -> Vec<f32> {
+    let difference: Vec<f32> = vector.iter().zip(common).map(|(v, c)| v - c).collect();
+    let length = dot(&difference, &difference).sqrt();
+    if length < MIN_LENGTH {
+        return vec![0.0; difference.len()];
+    }
+    difference.into_iter().map(|value| value / length).collect()
+}
+
+fn dot(first: &[f32], second: &[f32]) -> f32 {
+    first.iter().zip(second).map(|(a, b)| a * b).sum()
 }

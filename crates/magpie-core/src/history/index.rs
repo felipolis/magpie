@@ -188,23 +188,30 @@ mod tests {
             .collect()
     }
 
-    fn similar_ids(history: &History, query: [f32; 2], min_similarity: f32) -> Vec<ClipId> {
-        let relevance = Relevance {
-            min_similarity,
-            min_standout: 0.0,
-            image_offset: 0.0,
-        };
+    const RELEVANCE: Relevance = Relevance {
+        min_similarity: 0.1,
+        min_share_of_best: 0.5,
+    };
+
+    fn similar_ids(history: &History, query: [f32; 3]) -> Vec<ClipId> {
         history
-            .similar(MODEL, &unit(query), ClipFilter::All, 10, relevance)
+            .similar(MODEL, &unit(query), ClipFilter::All, 10, RELEVANCE)
             .unwrap()
             .into_iter()
             .map(|(clip, _)| clip.id)
             .collect()
     }
 
-    fn unit(values: [f32; 2]) -> Vec<f32> {
+    fn unit(values: [f32; 3]) -> Vec<f32> {
         let length = values.iter().map(|value| value * value).sum::<f32>().sqrt();
         values.iter().map(|value| value / length).collect()
+    }
+
+    /// A text clip with a vector.
+    fn embedded(history: &mut History, name: &str, vector: [f32; 3]) -> ClipId {
+        let id = text(history, name);
+        history.set_vector(id, MODEL, &unit(vector)).unwrap();
+        id
     }
 
     #[test]
@@ -300,111 +307,37 @@ mod tests {
     }
 
     #[test]
-    fn closer_meanings_come_first() {
+    fn closer_meanings_come_first_and_far_ones_are_left_out() {
         let mut history = history();
-        let close = text(&mut history, "dog");
-        let far = text(&mut history, "invoice");
-        let unrelated = text(&mut history, "weather");
-        history.set_vector(close, MODEL, &unit([1.0, 0.1])).unwrap();
-        history.set_vector(far, MODEL, &unit([1.0, 1.0])).unwrap();
-        history
-            .set_vector(unrelated, MODEL, &unit([0.0, 1.0]))
-            .unwrap();
+        let close = embedded(&mut history, "ship", [1.0, 0.1, 0.0]);
+        let nearly = embedded(&mut history, "boat", [0.9, 0.3, 0.1]);
+        embedded(&mut history, "invoice", [0.0, 1.0, 0.1]);
+        embedded(&mut history, "weather", [0.1, 0.0, 1.0]);
+        embedded(&mut history, "recipe", [0.0, 0.7, 0.7]);
 
-        assert_eq!(similar_ids(&history, [1.0, 0.0], 0.5), [close, far]);
+        assert_eq!(similar_ids(&history, [1.0, 0.0, 0.0]), [close, nearly]);
         assert_eq!(history.without_vector(MODEL, LIMIT).unwrap(), []);
     }
 
     #[test]
-    fn only_clips_that_stand_out_are_related() {
+    fn a_clip_close_to_everything_does_not_crowd_out_matches() {
         let mut history = history();
-        let mut noise = Vec::new();
-        for index in 0..10_u8 {
-            let id = text(&mut history, &format!("note {index}"));
-            let tilt = f32::from(index) * 0.02;
-            history
-                .set_vector(id, MODEL, &unit([0.6, 0.8 + tilt]))
-                .unwrap();
-            noise.push(id);
+        // A generic clip: as alike to the query as the match, and to the
+        // rest of the history too.
+        embedded(&mut history, "generic", [0.75, 0.6, 0.6]);
+        let first = embedded(&mut history, "ship", [0.9, 0.3, 0.0]);
+        let second = embedded(&mut history, "pirate ship", [0.85, 0.2, 0.2]);
+        for (index, vector) in [[0.2, 1.0, 0.3], [0.3, 0.2, 1.0], [0.2, 0.8, 0.8]]
+            .into_iter()
+            .enumerate()
+        {
+            embedded(&mut history, &format!("note {index}"), vector);
         }
-        let standout = text(&mut history, "the match");
-        history
-            .set_vector(standout, MODEL, &unit([1.0, 0.1]))
-            .unwrap();
-        let strict = Relevance {
-            min_similarity: 0.5,
-            min_standout: 2.0,
-            image_offset: 0.0,
-        };
 
-        let related = history
-            .similar(MODEL, &unit([1.0, 0.0]), ClipFilter::All, 10, strict)
-            .unwrap();
-
-        assert_eq!(related.len(), 1);
-        assert_eq!(related[0].0.id, standout);
-    }
-
-    #[test]
-    fn nothing_is_related_when_nothing_stands_out() {
-        let mut history = history();
-        for index in 0..10_u8 {
-            let id = text(&mut history, &format!("note {index}"));
-            let tilt = f32::from(index) * 0.01;
-            history
-                .set_vector(id, MODEL, &unit([0.7, 0.7 + tilt]))
-                .unwrap();
-        }
-        let strict = Relevance {
-            min_similarity: 0.5,
-            min_standout: 2.0,
-            image_offset: 0.0,
-        };
-
-        let related = history
-            .similar(MODEL, &unit([1.0, 0.0]), ClipFilter::All, 10, strict)
-            .unwrap();
-
-        assert_eq!(related.len(), 0);
-    }
-
-    #[test]
-    fn images_are_lifted_to_compare_with_texts() {
-        let mut history = history();
-        for index in 0..10_u8 {
-            let id = text(&mut history, &format!("note {index}"));
-            let tilt = f32::from(index) * 0.02;
-            history
-                .set_vector(id, MODEL, &unit([0.6, 0.8 + tilt]))
-                .unwrap();
-        }
-        // An image only a little more alike than the notes, as images are.
-        let picture = image(&mut history);
-        history
-            .set_vector(picture, MODEL, &unit([0.58, 0.81]))
-            .unwrap();
-        let relevance = |image_offset| Relevance {
-            min_similarity: 0.5,
-            min_standout: 2.0,
-            image_offset,
-        };
-        let related = |image_offset| {
-            history
-                .similar(
-                    MODEL,
-                    &unit([1.0, 0.0]),
-                    ClipFilter::All,
-                    10,
-                    relevance(image_offset),
-                )
-                .unwrap()
-                .into_iter()
-                .map(|(clip, _)| clip.id)
-                .collect::<Vec<_>>()
-        };
-
-        assert_eq!(related(0.0), NO_IDS);
-        assert_eq!(related(0.2), [picture]);
+        let mut top = similar_ids(&history, [1.0, 0.0, 0.0]);
+        top.truncate(2);
+        top.sort_unstable_by_key(|id| id.get());
+        assert_eq!(top, [first, second]);
     }
 
     #[test]
@@ -412,21 +345,23 @@ mod tests {
         let mut history = history();
         let id = text(&mut history, "dog");
         history
-            .set_vector(id, "old-model", &unit([1.0, 0.0]))
+            .set_vector(id, "old-model", &unit([1.0, 0.0, 0.0]))
             .unwrap();
 
         assert_eq!(history.without_vector(MODEL, LIMIT).unwrap().len(), 1);
-        assert_eq!(similar_ids(&history, [1.0, 0.0], 0.0), NO_IDS);
+        assert_eq!(similar_ids(&history, [1.0, 0.0, 0.0]), NO_IDS);
     }
 
     #[test]
     fn forgetting_vectors_empties_search_by_meaning() {
         let mut history = history();
         let id = text(&mut history, "dog");
-        history.set_vector(id, MODEL, &unit([1.0, 0.0])).unwrap();
+        history
+            .set_vector(id, MODEL, &unit([1.0, 0.0, 0.0]))
+            .unwrap();
 
         history.forget_vectors().unwrap();
 
-        assert_eq!(similar_ids(&history, [1.0, 0.0], 0.0), NO_IDS);
+        assert_eq!(similar_ids(&history, [1.0, 0.0, 0.0]), NO_IDS);
     }
 }
