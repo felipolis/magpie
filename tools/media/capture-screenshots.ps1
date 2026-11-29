@@ -5,7 +5,9 @@ Takes the screenshots in docs/media from a demo history, on Windows.
 .DESCRIPTION
 Builds a debug Magpie with its own identifier (app.magpie.demo), so it keeps
 its data apart from a real Magpie, fills its history from demo-history.json
-and captures the windows. Popups and the settings window are captured on
+and captures the windows. The artificial intelligence shots need its models in
+the demo's local data folder (download them once by turning it on in a demo
+run); without them those shots are skipped. Popups and the settings window are captured on
 their own with PrintWindow, so nothing else on the screen can show up in
 them; the widget scene is taken over a plain backdrop window.
 
@@ -26,6 +28,10 @@ $DataDir = Join-Path $env:APPDATA 'app.magpie.demo'
 $IconsDir = Join-Path $env:TEMP 'magpie-demo-icons'
 $FilesDir = Join-Path $env:PUBLIC 'Documents\Launch kit'
 $Exe = Join-Path $Repo 'target\debug\magpie-desktop.exe'
+# The models stay between runs: they take gigabytes to download.
+$ModelsDir = Join-Path $env:LOCALAPPDATA 'app.magpie.demo\models'
+# How long the demo history takes to index once the models are open.
+$IndexingSeconds = 150
 
 # Where each demo source may be installed, to borrow its real icon.
 $Installed = @{
@@ -58,6 +64,7 @@ public static class MagpieShot {
 
   [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
   [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+  [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr window);
   [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr window, out RECT rect);
   [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr window, out uint process);
   [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr window, IntPtr dc, uint flags);
@@ -194,6 +201,14 @@ function Find-Control($Window, [string]$Name, [string]$Type) {
   } -Seconds 10
 }
 
+# Whether a control is there now, without waiting for it.
+function Test-Control($Window, [string]$Name) {
+  foreach ($element in $Window.FindAll([System.Windows.Automation.TreeScope]::Descendants, [System.Windows.Automation.Condition]::TrueCondition)) {
+    if ($element.Current.Name -eq $Name) { return $true }
+  }
+  $false
+}
+
 # Clicks a control with the mouse, as a person would: selecting it through UI
 # Automation instead would leave a keyboard focus ring in the shot.
 function Click-Control($Element) {
@@ -227,9 +242,13 @@ function Open-Popup {
 }
 
 function Set-Theme([string]$Theme) {
+  # A settings window closed a moment ago may still be on its way out.
+  Wait-Until 'the previous settings window to close' { -not (Find-Window 'Magpie Settings') } -Seconds 10 | Out-Null
   $popup = $Automation::FromHandle((Open-Popup))
   Click-Control (Find-Control $popup 'Settings' 'Button')
   $settings = Wait-Until 'the settings window' { Find-Window 'Magpie Settings' } -Seconds 10
+  # Its page loads after the window appears.
+  Start-Sleep -Milliseconds ($Settle * 2)
   Click-Control (Find-Control $settings $Theme 'RadioButton')
   $settings
 }
@@ -243,6 +262,49 @@ function Save-PopupShot([string]$Name, [int]$Down = 0, [switch]$Formatted) {
   }
   Save-Shot ([MagpieShot]::Capture($popup, $CornerRadius)) $Name
   [System.Windows.Forms.SendKeys]::SendWait('{ESC}')
+}
+
+# Types a search into the popup, which is in front.
+function Search-Popup([string]$Text) {
+  [System.Windows.Forms.SendKeys]::SendWait('^a')
+  [System.Windows.Forms.SendKeys]::SendWait($Text)
+  Start-Sleep -Milliseconds ($Settle * 2)
+}
+
+function Save-AiShots {
+  $popup = $Automation::FromHandle((Open-Popup))
+  Click-Control (Find-Control $popup 'Settings' 'Button')
+  $settings = Wait-Until 'the settings window' { Find-Window 'Magpie Settings' } -Seconds 10
+  # The section is at the end of the window.
+  [System.Windows.Forms.SendKeys]::SendWait('{END}')
+  Start-Sleep -Milliseconds $Settle
+  Click-Control (Find-Control $settings 'Artificial intelligence' 'Button')
+  Wait-Until 'the assistant' { Get-Process llama-server -ErrorAction SilentlyContinue } -Seconds 120 | Out-Null
+  Write-Host "  indexing the demo history for $IndexingSeconds s"
+  Start-Sleep -Seconds $IndexingSeconds
+  [MagpieShot]::SetForegroundWindow([IntPtr]$settings.Current.NativeWindowHandle) | Out-Null
+  [System.Windows.Forms.SendKeys]::SendWait('{END}')
+  Start-Sleep -Milliseconds $Settle
+  Save-Shot ([MagpieShot]::Capture([IntPtr]$settings.Current.NativeWindowHandle, $CornerRadius)) 'settings-ai.png'
+  [MagpieShot]::Close([IntPtr]$settings.Current.NativeWindowHandle)
+
+  # Written in Portuguese, found in English by what it means.
+  $popup = Open-Popup
+  Search-Popup "estou de f$([char]0xE9)rias"
+  Save-Shot ([MagpieShot]::Capture($popup, $CornerRadius)) 'search-meaning.png'
+  # Found by the words in the screenshot and its description.
+  Search-Popup 'appearance'
+  Save-Shot ([MagpieShot]::Capture($popup, $CornerRadius)) 'search-images.png'
+  # The assistant translating a clip before it is pasted.
+  Search-Popup 'reaching out'
+  [System.Windows.Forms.SendKeys]::SendWait('^e')
+  Start-Sleep -Milliseconds $Settle
+  Click-Control (Find-Control ($Automation::FromHandle($popup)) 'Spanish' 'Button')
+  Start-Sleep -Milliseconds $Settle
+  Wait-Until 'the translation' { -not (Test-Control ($Automation::FromHandle($popup)) "Working$([char]0x2026)") } -Seconds 60 | Out-Null
+  Start-Sleep -Milliseconds $Settle
+  Save-Shot ([MagpieShot]::Capture($popup, $CornerRadius)) 'compose.png'
+  [System.Windows.Forms.SendKeys]::SendWait('{ESC}{ESC}')
 }
 
 function Save-WidgetScene([string]$Name) {
@@ -311,8 +373,15 @@ try {
   $settings = Set-Theme 'Light'
   Save-Shot ([MagpieShot]::Capture([IntPtr]$settings.Current.NativeWindowHandle, $CornerRadius)) 'settings-light.png'
   [MagpieShot]::Close([IntPtr]$settings.Current.NativeWindowHandle)
-  # The third clip is the formatted checklist, to show the rich preview.
-  Save-PopupShot 'popup-light.png' -Down 2 -Formatted
+  # The seventh clip is the formatted checklist, to show the rich preview.
+  Save-PopupShot 'popup-light.png' -Down 6 -Formatted
+
+  if (Test-Path $ModelsDir) {
+    Write-Host 'Artificial intelligence'
+    Save-AiShots
+  } else {
+    Write-Warning "No models in $ModelsDir; the artificial intelligence shots are skipped."
+  }
 
   Write-Host 'Widget'
   Save-WidgetScene 'widget.png'

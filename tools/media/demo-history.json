@@ -71,14 +71,35 @@
       "html": "<h3>Launch checklist</h3><ul><li><s>Record the demo video</s></li><li>Write the <b>release notes</b></li><li>Ship version <code>0.3.0</code> 🚀</li></ul>"
     },
     {
+      "minutesAgo": 8,
+      "source": "edge",
+      "image": "../../docs/media/settings-light.png"
+    },
+    {
       "minutesAgo": 6,
       "source": "edge",
       "text": "https://v2.tauri.app/start/"
     },
     {
+      "minutesAgo": 4,
+      "source": "notion",
+      "text": "city,clips copied,saved\nRecife,1284,96%\nPorto Alegre,872,94%\nBelém,640,91%"
+    },
+    {
+      "minutesAgo": 3,
+      "source": "code",
+      "text": "Gaivota#2026!pier",
+      "pinned": true
+    },
+    {
       "minutesAgo": 2,
       "source": "edge",
       "image": "../../brand/illustrations/empty-history.png"
+    },
+    {
+      "minutesAgo": 1,
+      "source": "code",
+      "text": "{\"name\":\"Magpie\",\"version\":\"0.4.0\",\"local\":true,\"platforms\":[\"windows\",\"macos\",\"linux\"]}"
     }
   ]
 }
