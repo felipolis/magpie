@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.0](https://github.com/felipolis/magpie/compare/v0.4.0...v0.5.0) (2026-11-29)
+
+
+### Features
+
+* **search:** find clips in any language, in one ranked list ([9fcfd62](https://github.com/felipolis/magpie/commit/9fcfd623ac5fae658a530d93efe6a3e6426c2f76))
+
 ## [0.4.0](https://github.com/felipolis/magpie/compare/v0.3.1...v0.4.0) (2026-11-29)
 
 
