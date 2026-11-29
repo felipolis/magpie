@@ -34,9 +34,6 @@ pub(crate) enum CommandError {
     #[error(transparent)]
     Ai(#[from] magpie_ai::Error),
 
-    #[error("search by meaning is not ready yet")]
-    MeaningNotReady,
-
     #[error("the assistant is not ready yet")]
     AssistantNotReady,
 

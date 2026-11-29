@@ -6,9 +6,11 @@ use tauri::{AppHandle, Manager};
 use crate::ai::{self, AiState, AiStatus};
 use crate::error::CommandResult;
 
+/// Where local AI stands. Off the async runtime: reading the state waits for a
+/// model in use, such as the text reader in the middle of an image.
 #[tauri::command]
-pub(crate) async fn get_ai_status(app: AppHandle) -> AiStatus {
-    app.state::<AiState>().status()
+pub(crate) async fn get_ai_status(app: AppHandle) -> CommandResult<AiStatus> {
+    off_runtime(move || Ok(app.state::<AiState>().status())).await
 }
 
 /// Turns local AI on (downloading what it needs once) or off (keeping its

@@ -43,6 +43,8 @@
   let assisting = $state<string | null>(null);
   let assistError = $state<string | null>(null);
 
+  /** While the assistant works, the draft is its to replace. */
+  const busy = $derived(assisting !== null);
   const primary = $derived(pickActionPresentation(primaryAction));
   const alternate = $derived(alternateAction ? pickActionPresentation(alternateAction) : null);
 
@@ -80,7 +82,9 @@
       onclose();
     } else if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
       event.preventDefault();
-      onsubmit(draft, event.shiftKey && alternate !== null);
+      if (!busy) {
+        onsubmit(draft, event.shiftKey && alternate !== null);
+      }
     }
   }
 
@@ -98,7 +102,7 @@
     <h2>Edit before pasting</h2>
     <IconButton
       label="Undo every change"
-      disabled={draft === text}
+      disabled={draft === text || busy}
       onclick={() => {
         draft = text;
         field?.focus();
@@ -111,6 +115,7 @@
   <div class="conversions" role="toolbar" aria-label="Conversions">
     {#each [...conversions, ...TEXT_CONVERSIONS] as conversion (conversion.id)}
       <Button
+        disabled={busy}
         onclick={() => {
           apply(conversion.convert);
         }}
@@ -126,7 +131,7 @@
       <span class="assistant-label"><Sparkles aria-hidden="true" /> Assistant</span>
       {#each ASSISTANT_ACTIONS as action (action.id)}
         <Button
-          disabled={assisting !== null || draft.trim() === ''}
+          disabled={busy || draft.trim() === ''}
           onclick={() => {
             void assist(action);
           }}
@@ -146,8 +151,8 @@
     bind:value={draft}
     spellcheck="false"
     aria-label="Text to paste"
-    aria-busy={assisting !== null}
-    readonly={assisting !== null}></textarea>
+    aria-busy={busy}
+    readonly={busy}></textarea>
 
   <footer>
     <p class="hint">
@@ -161,6 +166,7 @@
     </p>
     {#if alternate}
       <Button
+        disabled={busy}
         onclick={() => {
           onsubmit(draft, true);
         }}
@@ -171,6 +177,7 @@
     {/if}
     <Button
       variant="primary"
+      disabled={busy}
       onclick={() => {
         onsubmit(draft, false);
       }}

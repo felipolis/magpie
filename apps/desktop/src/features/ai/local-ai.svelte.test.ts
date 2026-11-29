@@ -50,6 +50,19 @@ describe('LocalAi', () => {
     expect(ai.ready('meaning')).toBe(true);
   });
 
+  it('keeps a change announced while it was still reading the status', async () => {
+    const api = fakeApi(OFF);
+    api.getAiStatus.mockImplementationOnce(() => {
+      api.announce(READY);
+      return Promise.resolve(OFF);
+    });
+    const ai = new LocalAi(api);
+
+    await ai.watch();
+
+    expect(ai.ready('meaning')).toBe(true);
+  });
+
   it('turns on and off as one', async () => {
     const api = fakeApi(OFF);
     const ai = new LocalAi(api);

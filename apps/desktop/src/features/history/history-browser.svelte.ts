@@ -62,14 +62,19 @@ export class HistoryBrowser {
   readonly #api: HistoryApi;
   readonly #meaningDelayMs: number;
   #listRequest = 0;
+  #pageRequest = 0;
   #detailRequest = 0;
-  /** Counts searches, so a late answer by meaning is dropped. */
+  /** Counts searches, so a late page or answer by meaning is dropped. */
   #searchRequest = 0;
+  /** Whether a reload is on its way: no page is added meanwhile. */
+  #reloading = false;
   /**
-   * The clips listed because they match word for word; where the next page
-   * starts. Clips related only by meaning are not among them.
+   * The clips that match word for word, newest first, as loaded: where the
+   * next page starts. Clips found only by meaning are not among them.
    */
-  #literalIds: readonly ClipId[] = [];
+  #literal: readonly ClipSummary[] = [];
+  /** The search and filter the loaded pages are for. */
+  #loadedKey = '';
   /** What the last search found beyond its words, and what it was. */
   #further: { key: string; matches: MeaningMatches } = { key: '', matches: NO_MATCHES };
 
@@ -79,44 +84,59 @@ export class HistoryBrowser {
   }
 
   /**
-   * Reloads the first page, keeping the selection when it is still listed.
-   * What the same search found beyond its words stays in place meanwhile,
-   * so the list does not jump while it is looked up again.
+   * Reloads the list, keeping the selection when it is still listed. The
+   * same search keeps the pages already loaded and, meanwhile, what it found
+   * beyond its words, so the list neither shrinks nor jumps as the history
+   * changes.
    */
   async reload(): Promise<void> {
     const request = ++this.#listRequest;
     const searchRequest = ++this.#searchRequest;
-    // Looking the same search up again, as the history changes, is quiet:
-    // what it found stays listed meanwhile.
-    this.searchingFurther = this.#looksFurther() && this.#further.key !== this.#searchKey();
-    const page = await this.#attempt(() => this.#api.listClips(this.#query(0)));
-    if (!page || request !== this.#listRequest) {
+    const key = this.#searchKey();
+    const sameSearch = key === this.#loadedKey;
+    const limit = sameSearch ? Math.max(PAGE_SIZE, this.#literal.length) : PAGE_SIZE;
+    this.#reloading = true;
+    // Looking the same search up again is quiet: what it found stays listed.
+    this.searchingFurther = this.#looksFurther() && this.#further.key !== key;
+    const page = await this.#attempt(() => this.#api.listClips(this.#query(0, limit)));
+    if (request !== this.#listRequest) {
       return;
     }
-    this.#literalIds = page.map((clip) => clip.id);
-    const further = this.#further.key === this.#searchKey() ? this.#further.matches : NO_MATCHES;
+    this.#reloading = false;
+    if (!page) {
+      this.searchingFurther = false;
+      return;
+    }
+    this.#literal = page;
+    this.#loadedKey = key;
+    const further =
+      this.#looksFurther() && this.#further.key === key ? this.#further.matches : NO_MATCHES;
     this.clips = fuseResults(page, further.related, further.translated);
-    this.hasMore = page.length === PAGE_SIZE;
+    this.hasMore = page.length === limit;
     this.loaded = true;
     const kept = this.clips.some((clip) => clip.id === this.selectedId);
     await this.select(kept ? this.selectedId : (this.clips[0]?.id ?? null));
     await this.#addRelated(searchRequest);
   }
 
-  /** Appends the next page, when there is one. */
+  /**
+   * Appends the next page, when there is one. Not while a reload is on its
+   * way: the page would continue a list about to be replaced.
+   */
   async loadMore(): Promise<void> {
-    if (!this.hasMore) {
+    if (!this.hasMore || this.#reloading) {
       return;
     }
-    const request = ++this.#listRequest;
-    const offset = this.#literalIds.length;
-    const page = await this.#attempt(() => this.#api.listClips(this.#query(offset)));
-    if (!page || request !== this.#listRequest) {
+    const request = ++this.#pageRequest;
+    const searchRequest = this.#searchRequest;
+    const offset = this.#literal.length;
+    const page = await this.#attempt(() => this.#api.listClips(this.#query(offset, PAGE_SIZE)));
+    if (!page || request !== this.#pageRequest || searchRequest !== this.#searchRequest) {
       return;
     }
     // A clip already listed some other way keeps its place.
     const added = page.filter((clip) => !this.#isListed(clip.id));
-    this.#literalIds = [...this.#literalIds, ...page.map((clip) => clip.id)];
+    this.#literal = [...this.#literal, ...page];
     this.clips = [...this.clips, ...added];
     this.hasMore = page.length === PAGE_SIZE;
   }
@@ -151,8 +171,7 @@ export class HistoryBrowser {
     this.#further = { key, matches };
     this.searchingFurther = false;
     const followsTop = this.selectedId === null || this.selectedId === this.clips[0]?.id;
-    const literal = this.clips.filter((clip) => this.#literalIds.includes(clip.id));
-    this.clips = fuseResults(literal, matches.related, matches.translated);
+    this.clips = fuseResults(this.#literal, matches.related, matches.translated);
     if (followsTop) {
       await this.select(this.clips[0]?.id ?? null);
     }
@@ -249,7 +268,7 @@ export class HistoryBrowser {
     });
     if (deleted) {
       this.clips = this.clips.filter((candidate) => candidate.id !== clip.id);
-      this.#literalIds = this.#literalIds.filter((id) => id !== clip.id);
+      this.#literal = this.#literal.filter((candidate) => candidate.id !== clip.id);
       const kept = (clips: ClipSummary[]) => clips.filter((candidate) => candidate.id !== clip.id);
       const { translated, related } = this.#further.matches;
       this.#further.matches = { translated: kept(translated), related: kept(related) };
@@ -271,8 +290,8 @@ export class HistoryBrowser {
     return `${this.filter}:${this.search.trim()}`;
   }
 
-  #query(offset: number): ClipQuery {
-    return { search: this.search, filter: this.filter, offset, limit: PAGE_SIZE };
+  #query(offset: number, limit: number): ClipQuery {
+    return { search: this.search, filter: this.filter, offset, limit };
   }
 
   /** Runs a command, turning a rejection into a visible error message. */

@@ -9,6 +9,7 @@ mod assistant;
 mod embed;
 mod error;
 mod ocr;
+mod pixels;
 mod runtime;
 
 pub use assistant::{Assistant, MAX_TEXT_CHARS};

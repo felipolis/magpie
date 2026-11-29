@@ -1,4 +1,5 @@
 use std::ops::RangeInclusive;
+use std::sync::{Mutex, PoisonError};
 
 use magpie_core::{
     DEFAULT_SHORTCUT, HISTORY_LIMIT_RANGE, RETENTION_DAYS_RANGE, SECRET_LIFETIME_MINUTES, Settings,
@@ -12,6 +13,10 @@ use tauri_plugin_autostart::ManagerExt;
 use crate::error::CommandResult;
 use crate::state::HistoryState;
 use crate::{events, shortcut, theme, widget};
+
+/// Saving settings reads them, changes them and writes them back: one at a
+/// time, so two saves never undo each other.
+static SAVING: Mutex<()> = Mutex::new(());
 
 /// The settings with everything the settings window needs to edit them.
 #[derive(Debug, Serialize)]
@@ -58,13 +63,19 @@ pub(crate) async fn get_settings(app: AppHandle) -> CommandResult<SettingsView> 
 }
 
 /// Saves new settings. A new shortcut is registered first, so settings that
-/// would leave Magpie without a working shortcut are never saved.
+/// would leave Magpie without a working shortcut are never saved. Local AI
+/// is left as it is: it is turned on and off by its own command, and the
+/// window's copy may be older.
 #[tauri::command]
 pub(crate) async fn update_settings(
     app: AppHandle,
-    settings: Settings,
+    mut settings: Settings,
 ) -> CommandResult<SettingsView> {
-    apply(&app, &settings)?;
+    {
+        let _saving = SAVING.lock().unwrap_or_else(PoisonError::into_inner);
+        settings.local_ai = app.state::<HistoryState>().lock().settings().local_ai;
+        apply(&app, &settings)?;
+    }
     view(&app)
 }
 
@@ -102,6 +113,7 @@ pub(crate) fn set_widget_visible(app: &AppHandle, visible: bool) -> CommandResul
 
 /// Saves the current settings with one change, from outside the settings window.
 pub(crate) fn change(app: &AppHandle, edit: impl FnOnce(&mut Settings)) -> CommandResult<()> {
+    let _saving = SAVING.lock().unwrap_or_else(PoisonError::into_inner);
     let mut settings = app.state::<HistoryState>().lock().settings().clone();
     edit(&mut settings);
     apply(app, &settings)

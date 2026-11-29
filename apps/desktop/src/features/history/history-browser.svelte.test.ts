@@ -314,6 +314,53 @@ describe('HistoryBrowser', () => {
     expect(api.setClipPinned).toHaveBeenCalledWith(1, true);
   });
 
+  it('keeps the pages already loaded, and the selection, when the history changes', async () => {
+    const api = fakeApi(ids(PAGE_SIZE + 5));
+    const browser = new HistoryBrowser(api);
+    await browser.reload();
+    await browser.loadMore();
+    await browser.select(PAGE_SIZE + 3);
+
+    await browser.reload();
+
+    expect(browser.clips).toHaveLength(PAGE_SIZE + 5);
+    expect(browser.selectedId).toBe(PAGE_SIZE + 3);
+  });
+
+  it('adds no page while a reload is on its way', async () => {
+    const api = fakeApi(ids(PAGE_SIZE + 5));
+    const browser = new HistoryBrowser(api);
+    await browser.reload();
+    let release: () => void = () => undefined;
+    api.listClips.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          release = () => {
+            resolve([clip(1, 'apple')]);
+          };
+        }),
+    );
+
+    const reloading = browser.setSearch('apple');
+    await browser.loadMore();
+    release();
+    await reloading;
+
+    expect(browser.clips.map((summary) => summary.summary)).toEqual(['apple']);
+  });
+
+  it('stops searching further when the list cannot be loaded', async () => {
+    const api = fakeApi([clip(1, 'apple pie')]);
+    api.listClips.mockRejectedValueOnce('the history could not be read');
+    const browser = new HistoryBrowser(api, { meaningDelayMs: 0 });
+    browser.meaningReady = true;
+
+    await browser.setSearch('apple');
+
+    expect(browser.searchingFurther).toBe(false);
+    expect(browser.error).toBe('the history could not be read');
+  });
+
   it('shows command failures as an error message', async () => {
     const api = fakeApi(ids(1));
     api.copyClip.mockRejectedValueOnce('the clipboard could not be accessed');

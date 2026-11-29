@@ -238,6 +238,28 @@ mod tests {
     }
 
     /// A text clip with a vector.
+    /// Notes about other things, so search by meaning has enough clips to
+    /// tell what they share. None is close to the queries of the tests.
+    fn background(history: &mut History) {
+        let vectors = [
+            [0.1, 1.0, 0.2],
+            [0.2, 0.1, 1.0],
+            [0.0, 0.9, 0.4],
+            [0.1, 0.4, 0.9],
+            [0.2, 1.0, 0.0],
+            [0.0, 0.2, 1.0],
+            [0.1, 0.7, 0.7],
+            [0.3, 0.8, 0.3],
+        ];
+        for (index, vector) in vectors.into_iter().enumerate() {
+            embedded(
+                history,
+                &format!("a note about something else {index}"),
+                vector,
+            );
+        }
+    }
+
     fn embedded(history: &mut History, name: &str, vector: [f32; 3]) -> ClipId {
         let id = text(history, name);
         history
@@ -462,6 +484,7 @@ mod tests {
     #[test]
     fn an_image_is_found_by_the_closer_of_its_vectors() {
         let mut history = history();
+        background(&mut history);
         let picture = image(&mut history);
         history
             .set_vector(
@@ -502,6 +525,7 @@ mod tests {
     #[test]
     fn vectors_of_short_clips_are_not_compared() {
         let mut history = history();
+        background(&mut history);
         let greeting = embedded(&mut history, "Oi", [1.0, 0.0, 0.0]);
         let ship = embedded(&mut history, "a pirate ship at sea", [0.9, 0.3, 0.0]);
         embedded(&mut history, "the invoice for May", [0.0, 1.0, 0.2]);
@@ -539,6 +563,7 @@ mod tests {
     #[test]
     fn closer_meanings_come_first_and_far_ones_are_left_out() {
         let mut history = history();
+        background(&mut history);
         let close = embedded(&mut history, "a ship at sea", [1.0, 0.1, 0.0]);
         let nearly = embedded(&mut history, "a small fishing boat", [0.9, 0.3, 0.1]);
         embedded(&mut history, "the invoice for May", [0.0, 1.0, 0.1]);
@@ -552,6 +577,7 @@ mod tests {
     #[test]
     fn a_clip_close_to_everything_does_not_crowd_out_matches() {
         let mut history = history();
+        background(&mut history);
         // A generic clip: as alike to the query as the match, and to the
         // rest of the history too.
         embedded(
@@ -572,6 +598,34 @@ mod tests {
         top.truncate(2);
         top.sort_unstable_by_key(|id| id.get());
         assert_eq!(top, [first, second]);
+    }
+
+    #[test]
+    fn too_few_clips_relate_nothing() {
+        let mut history = history();
+        embedded(&mut history, "a ship at sea", [1.0, 0.1, 0.0]);
+        embedded(&mut history, "the invoice for May", [0.0, 1.0, 0.1]);
+
+        assert_eq!(similar_ids(&history, [1.0, 0.0, 0.0]), NO_IDS);
+    }
+
+    #[test]
+    fn a_clip_scores_the_same_under_every_filter() {
+        let mut history = history();
+        background(&mut history);
+        let ship = embedded(&mut history, "a ship at sea", [1.0, 0.1, 0.0]);
+        history.set_pinned(ship, true).unwrap();
+        let score = |filter| {
+            history
+                .similar(MODEL, &unit([1.0, 0.0, 0.0]), filter, 10, RELEVANCE)
+                .unwrap()
+                .into_iter()
+                .find(|(clip, _)| clip.id == ship)
+                .map(|(_, similarity)| similarity)
+        };
+
+        let everywhere = score(ClipFilter::All).expect("found");
+        assert_eq!(score(ClipFilter::Pinned), Some(everywhere));
     }
 
     #[test]

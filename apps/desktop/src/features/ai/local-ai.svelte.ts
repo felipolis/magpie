@@ -16,6 +16,8 @@ export class LocalAi {
   error = $state<string | null>(null);
 
   readonly #api: LocalAiApi;
+  /** Counts the changes heard, so an older answer never replaces a newer one. */
+  #changes = 0;
 
   constructor(api: LocalAiApi) {
     this.#api = api;
@@ -35,9 +37,15 @@ export class LocalAi {
   /** Reads the status and follows its changes; returns the unsubscriber. */
   async watch(): Promise<UnlistenFn> {
     const unlisten = await this.#api.onAiStatusChanged((status) => {
+      this.#changes += 1;
       this.status = status;
     });
-    this.status = await this.#api.getAiStatus();
+    const before = this.#changes;
+    const status = await this.#api.getAiStatus();
+    // A change heard meanwhile is newer than this answer.
+    if (this.#changes === before) {
+      this.status = status;
+    }
     return unlisten;
   }
 

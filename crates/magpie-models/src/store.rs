@@ -14,6 +14,9 @@ const CLEAR_ON_START: &str = ".clear-on-start";
 /// Bytes read from the network and written to disk at a time.
 const CHUNK_BYTES: usize = 64 * 1024;
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(30);
+/// How long the server may take to answer, and each read to bring data: a
+/// stalled transfer fails, while a whole download has no time limit.
+const STALL_TIMEOUT: Duration = Duration::from_secs(60);
 /// A download carries this suffix until it is whole and checked.
 const DOWNLOAD_SUFFIX: &str = "download";
 /// A file being unpacked from a download carries this one until it is whole.
@@ -97,6 +100,8 @@ impl ModelStore {
 
     /// Downloads every asset that is not there yet. Blocks until done, so it
     /// belongs on a background thread; `cancel` stops it between chunks.
+    /// Installing again cancels a clear waiting for the next start: the
+    /// files are wanted after all.
     ///
     /// # Errors
     /// Fails when a download fails, does not match its checksum, or cannot
@@ -107,6 +112,9 @@ impl ModelStore {
         progress: &mut dyn FnMut(Progress),
         cancel: &AtomicBool,
     ) -> Result<()> {
+        if self.clearing_pending() {
+            fs::remove_file(self.root.join(CLEAR_ON_START))?;
+        }
         let missing: Vec<&Asset> = assets
             .iter()
             .filter(|asset| !self.path(asset).is_file())
@@ -154,7 +162,7 @@ impl ModelStore {
         if let Some(parent) = partial.parent() {
             fs::create_dir_all(parent)?;
         }
-        let written = write_hashed(&mut download, &partial, cancel, on_bytes)
+        let written = write_hashed(&mut download, &partial, asset, cancel, on_bytes)
             .and_then(|(size, digest)| verify(asset, size, &digest));
         if let Err(error) = written {
             let _ = fs::remove_file(&partial);
@@ -215,8 +223,9 @@ fn client() -> Result<reqwest::blocking::Client> {
     Ok(reqwest::blocking::Client::builder()
         .user_agent(concat!("Magpie/", env!("CARGO_PKG_VERSION")))
         .connect_timeout(CONNECT_TIMEOUT)
-        // Models are large: the whole transfer has no time limit.
-        .timeout(None)
+        // The blocking client applies this to the response and to each read,
+        // not to the whole transfer.
+        .timeout(STALL_TIMEOUT)
         .build()?)
 }
 
@@ -227,9 +236,12 @@ fn with_suffix(path: &Path, suffix: &str) -> PathBuf {
     PathBuf::from(name)
 }
 
+/// Writes a download to `path` while hashing it. A download larger than
+/// the asset stops there, before it fills the disk.
 fn write_hashed(
     download: &mut impl Read,
     path: &Path,
+    asset: &Asset,
     cancel: &AtomicBool,
     on_bytes: &mut dyn FnMut(u64),
 ) -> Result<(u64, String)> {
@@ -252,6 +264,13 @@ fn write_hashed(
         file.write_all(chunk)?;
         let bytes = read as u64;
         size += bytes;
+        if size > asset.size {
+            return Err(Error::Size {
+                file: asset.path.to_owned(),
+                expected: asset.size,
+                actual: size,
+            });
+        }
         on_bytes(bytes);
     }
     file.sync_all()?;
@@ -571,5 +590,57 @@ mod tests {
         drop(in_use);
         store.finish_clearing();
         assert!(!dir.path().join("models").exists());
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn installing_again_cancels_a_pending_clear() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = ModelStore::new(dir.path().join("models"));
+        let asset = asset(CONTENT, Packing::Plain);
+        install(&store, CONTENT, &asset).unwrap();
+        let in_use = {
+            use std::os::windows::fs::OpenOptionsExt as _;
+            const FILE_SHARE_READ: u32 = 1;
+            fs::OpenOptions::new()
+                .read(true)
+                .share_mode(FILE_SHARE_READ)
+                .open(store.path(&asset))
+                .unwrap()
+        };
+        assert_eq!(store.clear().unwrap(), Cleared::OnNextStart);
+
+        // The file in use is still there, so nothing is downloaded.
+        store
+            .install(&[asset], &mut |_| {}, &AtomicBool::new(false))
+            .unwrap();
+        drop(in_use);
+        store.finish_clearing();
+
+        assert!(!store.clearing_pending());
+        assert!(store.has_all(&[asset]));
+    }
+
+    #[test]
+    fn a_download_larger_than_the_asset_stops_early() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = ModelStore::new(dir.path());
+        let asset = asset(CONTENT, Packing::Plain);
+        let mut endless = CONTENT.repeat(100);
+        endless.extend_from_slice(CONTENT);
+        let mut received = 0;
+
+        let error = store
+            .install_from(
+                Cursor::new(endless),
+                &asset,
+                &AtomicBool::new(false),
+                &mut |bytes| received += bytes,
+            )
+            .unwrap_err();
+
+        assert!(matches!(error, Error::Size { .. }), "{error}");
+        assert_eq!(received, 0);
+        assert!(!store.has_all(&[asset]));
     }
 }

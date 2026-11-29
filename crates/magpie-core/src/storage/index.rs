@@ -19,6 +19,10 @@ const F32_BYTES: usize = size_of::<f32>();
 const MIN_LENGTH: f32 = 1e-6;
 /// The fewest words a text needs to get a vector.
 const MIN_WORDS: u32 = 3;
+/// Fewer vectors than this say too little about what clips share to tell a
+/// related one from the rest (the mean of one vector is that vector), so
+/// search by meaning waits for a few more clips.
+const MIN_VECTORS: usize = 8;
 
 /// The clips whose meaning a vector captures, as a condition on `clips AS c`
 /// joined with `clip_search AS s`: images, and texts of three words or more
@@ -323,9 +327,22 @@ pub(crate) fn forget_vectors(connection: &Connection) -> Result<()> {
     Ok(())
 }
 
+/// A vector to compare, with what it was made from.
+struct Stored {
+    id: ClipId,
+    /// Made from an image's pixels, rather than from text.
+    picture: bool,
+    vector: Vec<f32>,
+}
+
 /// The clips related in meaning to a query vector, closest first, with
 /// their similarity as [`Relevance`] measures it. A clip with two vectors
 /// (an image and its words) counts by the closer one.
+///
+/// What vectors share is measured over the whole history, whatever the
+/// filter, so a clip scores the same under every filter. Image and text
+/// vectors are each measured against their own mean, or against the mean
+/// of all when one kind has too few vectors for a mean of its own.
 pub(crate) fn similar(
     connection: &Connection,
     model: &str,
@@ -334,36 +351,45 @@ pub(crate) fn similar(
     limit: usize,
     relevance: Relevance,
 ) -> Result<Vec<(ClipId, f32)>> {
-    let mut sql = format!(
-        "SELECT v.clip_id, c.kind = 'image' AND v.source = 'content', v.vector
-         FROM clip_vectors AS v
-         JOIN clips AS c ON c.id = v.clip_id
-         JOIN clip_search AS s ON s.rowid = c.id
-         WHERE v.model = ? AND c.sensitive IS NULL AND {}",
-        meaningful()
-    );
-    let mut parameters = vec![Value::Text(model.to_owned())];
-    push_filter(&mut sql, &mut parameters, filter);
-    let mut statement = connection.prepare(&sql)?;
-    let mut pictures = Vec::new();
-    let mut texts = Vec::new();
-    let rows = statement.query_map(params_from_iter(parameters), |row| {
-        Ok((
-            row.get::<_, ClipId>(0)?,
-            row.get::<_, bool>(1)?,
-            row.get::<_, Vec<u8>>(2)?,
-        ))
-    })?;
-    for row in rows {
-        let (id, picture, bytes) = row?;
-        if let Some(vector) = decode(&bytes, query.len()) {
-            if picture { &mut pictures } else { &mut texts }.push((id, vector));
-        }
+    let dimensions = query.len();
+    let everything = stored_vectors(connection, model, dimensions, None)?;
+    if everything.len() < MIN_VECTORS {
+        return Ok(Vec::new());
     }
+    let overall = mean(
+        everything.iter().map(|stored| stored.vector.as_slice()),
+        dimensions,
+    );
+    let mean_of = |picture: bool| {
+        let group: Vec<&[f32]> = everything
+            .iter()
+            .filter(|stored| stored.picture == picture)
+            .map(|stored| stored.vector.as_slice())
+            .collect();
+        if group.len() < MIN_VECTORS {
+            overall.clone()
+        } else {
+            mean(group.into_iter(), dimensions)
+        }
+    };
+    let text_mean = mean_of(false);
+    let picture_mean = mean_of(true);
+    let text_query = apart(query, &text_mean);
+    let picture_query = apart(query, &picture_mean);
+    let candidates = match filter {
+        ClipFilter::All => everything,
+        filter => stored_vectors(connection, model, dimensions, Some(filter))?,
+    };
     let mut closest: HashMap<ClipId, f32> = HashMap::new();
-    for (id, similarity) in similarities(query, &pictures).chain(similarities(query, &texts)) {
+    for stored in &candidates {
+        let (query, common) = if stored.picture {
+            (&picture_query, &picture_mean)
+        } else {
+            (&text_query, &text_mean)
+        };
+        let similarity = dot(query, &apart(&stored.vector, common));
         closest
-            .entry(id)
+            .entry(stored.id)
             .and_modify(|best| *best = best.max(similarity))
             .or_insert(similarity);
     }
@@ -386,17 +412,46 @@ pub(crate) fn similar(
     Ok(scored)
 }
 
-/// How similar each vector of one kind is to the query, once what that kind
-/// of vector shares is removed from both.
-fn similarities<'a>(
-    query: &[f32],
-    vectors: &'a [(ClipId, Vec<f32>)],
-) -> impl Iterator<Item = (ClipId, f32)> + 'a {
-    let common = mean(vectors, query.len());
-    let query = apart(query, &common);
-    vectors
-        .iter()
-        .map(move |(id, vector)| (*id, dot(&query, &apart(vector, &common))))
+/// The vectors of this model that search by meaning compares, of clips the
+/// filter keeps (all when there is none). Secrets are left out.
+fn stored_vectors(
+    connection: &Connection,
+    model: &str,
+    dimensions: usize,
+    filter: Option<ClipFilter>,
+) -> Result<Vec<Stored>> {
+    let mut sql = format!(
+        "SELECT v.clip_id, c.kind = 'image' AND v.source = 'content', v.vector
+         FROM clip_vectors AS v
+         JOIN clips AS c ON c.id = v.clip_id
+         JOIN clip_search AS s ON s.rowid = c.id
+         WHERE v.model = ? AND c.sensitive IS NULL AND {}",
+        meaningful()
+    );
+    let mut parameters = vec![Value::Text(model.to_owned())];
+    if let Some(filter) = filter {
+        push_filter(&mut sql, &mut parameters, filter);
+    }
+    let mut statement = connection.prepare(&sql)?;
+    let rows = statement.query_map(params_from_iter(parameters), |row| {
+        Ok((
+            row.get::<_, ClipId>(0)?,
+            row.get::<_, bool>(1)?,
+            row.get::<_, Vec<u8>>(2)?,
+        ))
+    })?;
+    let mut stored = Vec::new();
+    for row in rows {
+        let (id, picture, bytes) = row?;
+        if let Some(vector) = decode(&bytes, dimensions) {
+            stored.push(Stored {
+                id,
+                picture,
+                vector,
+            });
+        }
+    }
+    Ok(stored)
 }
 
 /// A stored vector of the query's size; others (such as the empty one of a
@@ -419,14 +474,16 @@ fn decode(stored: &[u8], dimensions: usize) -> Option<Vec<f32>> {
     clippy::cast_precision_loss,
     reason = "a history holds at most a few thousand clips, far below 2^23"
 )]
-fn mean(vectors: &[(ClipId, Vec<f32>)], dimensions: usize) -> Vec<f32> {
+fn mean<'a>(vectors: impl Iterator<Item = &'a [f32]>, dimensions: usize) -> Vec<f32> {
     let mut sum = vec![0.0; dimensions];
-    for (_, vector) in vectors {
+    let mut count = 0_usize;
+    for vector in vectors {
         for (total, value) in sum.iter_mut().zip(vector) {
             *total += value;
         }
+        count += 1;
     }
-    let count = vectors.len().max(1) as f32;
+    let count = count.max(1) as f32;
     sum.into_iter().map(|total| total / count).collect()
 }
 

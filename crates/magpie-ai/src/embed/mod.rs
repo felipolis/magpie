@@ -86,7 +86,7 @@ impl Embedder {
     /// # Errors
     /// Fails when the image cannot be decoded or a model fails.
     pub fn image(&mut self, encoded: &[u8]) -> Result<Vec<f32>> {
-        let image = image::load_from_memory(encoded)?.to_rgb8();
+        let image = crate::pixels::decode(encoded)?;
         let patches = patches::prepare(&image);
         let count = patches::MAX_PATCHES as usize;
         let pixels = Tensor::from_array(([1, count, patches::PATCH_VALUES], patches.pixels))?;

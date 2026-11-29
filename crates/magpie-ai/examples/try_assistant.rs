@@ -53,7 +53,12 @@ fn main() -> Result<(), Box<dyn Error>> {
     let server = store.path(&catalog::LLAMA_SERVER.ok_or("no llama.cpp build")?);
 
     let started = Instant::now();
-    let assistant = Assistant::start(&server, &store.path(&model), &store.path(&projector))?;
+    let assistant = Assistant::start(
+        &server,
+        &store.path(&model),
+        &store.path(&projector),
+        &AtomicBool::new(false),
+    )?;
     println!("ready in {:?}", started.elapsed());
 
     for instruction in [

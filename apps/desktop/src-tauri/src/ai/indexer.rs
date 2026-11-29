@@ -1,6 +1,12 @@
 //! Works through the history in the background: reads the text of images,
-//! describes them and makes the vectors of clips, newest first, a few at a
-//! time, so new copies are indexed within seconds and the old ones follow.
+//! transcribes text in other scripts, describes images and makes the vectors
+//! of clips, newest first, a few at a time, so new copies are indexed within
+//! seconds and the old ones follow.
+//!
+//! Work begun before local AI was turned off, or its files deleted, is
+//! dropped instead of saved: what the models found is then forgotten and
+//! must stay so. An item whose model went away midway is left for later,
+//! never marked as done.
 
 use std::iter;
 use std::thread;
@@ -8,13 +14,13 @@ use std::time::Duration;
 
 use magpie_ai::EMBEDDING_MODEL;
 use magpie_core::{
-    ClipFilter, ClipId, ClipQuery, ClipSummary, PendingVector, Relevance, VectorInput,
+    ClipFilter, ClipId, ClipQuery, ClipSummary, History, PendingVector, Relevance, VectorInput,
 };
 use serde::Serialize;
 use tauri::{AppHandle, Manager};
 
 use super::AiState;
-use crate::error::{CommandError, CommandResult};
+use crate::error::CommandResult;
 use crate::events;
 use crate::state::HistoryState;
 
@@ -67,9 +73,42 @@ pub(super) fn start(app: AppHandle) {
     }
 }
 
-/// Reads a batch of images, returning how many were read.
+/// How saving what a model found went.
+enum Saved {
+    Yes,
+    Failed,
+    /// Local AI was turned off, or its files deleted, since the work began.
+    Stale,
+}
+
+/// Saves what a model found about a clip, unless local AI changed since the
+/// work began (`generation`). The check happens under the history lock, so
+/// forgetting everything after turning off cannot slip in between.
+fn save(
+    app: &AppHandle,
+    generation: u64,
+    id: ClipId,
+    what: &str,
+    write: impl FnOnce(&mut History) -> magpie_core::Result<()>,
+) -> Saved {
+    let history = app.state::<HistoryState>();
+    let mut history = history.lock();
+    if app.state::<AiState>().generation() != generation {
+        return Saved::Stale;
+    }
+    match write(&mut history) {
+        Ok(()) => Saved::Yes,
+        Err(error) => {
+            tracing::error!(%error, %id, "{what} could not be saved");
+            Saved::Failed
+        }
+    }
+}
+
+/// Reads a batch of images, returning how many were saved.
 fn read_images(app: &AppHandle) -> usize {
     let state = app.state::<AiState>();
+    let generation = state.generation();
     if state.reader().is_none() {
         return 0;
     }
@@ -78,15 +117,23 @@ fn read_images(app: &AppHandle) -> usize {
         tracing::error!(%error, "images to read could not be listed");
         Vec::new()
     });
-    for &id in &pending {
-        let read = image_of(app, id).and_then(|image| {
-            let mut reader = state.reader();
-            let reader = reader.as_mut()?;
-            reader
-                .read(&image)
-                .inspect_err(|error| tracing::warn!(%error, %id, "an image could not be read"))
-                .ok()
-        });
+    let mut saved = 0;
+    for id in pending {
+        let image = image_of(app, id);
+        let read = match image {
+            Some(image) => {
+                let mut reader = state.reader();
+                // Turned off midway: the image waits for next time.
+                let Some(reader) = reader.as_mut() else {
+                    break;
+                };
+                reader
+                    .read(&image)
+                    .inspect_err(|error| tracing::warn!(%error, %id, "an image could not be read"))
+                    .ok()
+            }
+            None => None,
+        };
         // An image that fails is stored as empty, so it is not tried again.
         let (text, unread_lines) = read.map_or((String::new(), 0), |read| {
             (
@@ -94,21 +141,22 @@ fn read_images(app: &AppHandle) -> usize {
                 u32::try_from(read.unread_lines).unwrap_or(u32::MAX),
             )
         });
-        let saved = app
-            .state::<HistoryState>()
-            .lock()
-            .set_image_text(id, &text, unread_lines);
-        if let Err(error) = saved {
-            tracing::error!(%error, %id, "the text of an image could not be saved");
+        match save(app, generation, id, "the text of an image", |history| {
+            history.set_image_text(id, &text, unread_lines)
+        }) {
+            Saved::Yes => saved += 1,
+            Saved::Failed => {}
+            Saved::Stale => break,
         }
     }
-    pending.len()
+    saved
 }
 
 /// Has the assistant transcribe an image with text the reader could not
-/// read, strip by strip, returning how many were transcribed.
+/// read, strip by strip, returning how many were saved.
 fn transcribe_images(app: &AppHandle) -> usize {
     let state = app.state::<AiState>();
+    let generation = state.generation();
     let Some(assistant) = state.assistant() else {
         return 0;
     };
@@ -120,43 +168,59 @@ fn transcribe_images(app: &AppHandle) -> usize {
         tracing::error!(%error, "images to transcribe could not be listed");
         Vec::new()
     });
-    for &id in &pending {
-        let strips = image_of(app, id).and_then(|image| {
-            let mut reader = state.reader();
-            reader
-                .as_mut()?
-                .text_strips(&image)
-                .inspect_err(|error| tracing::warn!(%error, %id, "an image could not be cut"))
-                .ok()
-        });
-        let transcript: Option<Vec<String>> = strips.and_then(|strips| {
-            strips
-                .iter()
-                .map(|strip| assistant.transcribe(strip))
-                .collect::<Result<_, _>>()
-                .inspect_err(|error| {
+    let mut saved = 0;
+    for id in pending {
+        let strips = match image_of(app, id) {
+            Some(image) => {
+                let mut reader = state.reader();
+                let Some(reader) = reader.as_mut() else {
+                    break;
+                };
+                reader
+                    .text_strips(&image)
+                    .inspect_err(|error| tracing::warn!(%error, %id, "an image could not be cut"))
+                    .unwrap_or_default()
+            }
+            None => Vec::new(),
+        };
+        let mut lines = Vec::with_capacity(strips.len());
+        for strip in &strips {
+            match assistant.transcribe(strip) {
+                Ok(text) => lines.push(text),
+                Err(error) if !assistant.is_running() => {
+                    state.lose_assistant(app, &assistant, &error.to_string());
+                    return saved;
+                }
+                Err(error) => {
                     tracing::warn!(%error, %id, "an image could not be transcribed");
-                })
-                .ok()
-        });
+                    lines.clear();
+                    break;
+                }
+            }
+        }
         // An image that fails keeps what was read, and is not tried again.
-        let saved = app
-            .state::<HistoryState>()
-            .lock()
-            .set_image_transcript(id, &transcript.unwrap_or_default().join("\n"));
-        if let Err(error) = saved {
-            tracing::error!(%error, %id, "the transcript of an image could not be saved");
+        match save(
+            app,
+            generation,
+            id,
+            "the transcript of an image",
+            |history| history.set_image_transcript(id, &lines.join("\n")),
+        ) {
+            Saved::Yes => saved += 1,
+            Saved::Failed => {}
+            Saved::Stale => break,
         }
     }
-    pending.len()
+    saved
 }
 
-/// Describes a few images with the assistant, returning how many.
+/// Describes a few images with the assistant, returning how many were saved.
 fn describe_images(app: &AppHandle) -> usize {
     let state = app.state::<AiState>();
-    if state.assistant().is_none() {
+    let generation = state.generation();
+    let Some(assistant) = state.assistant() else {
         return 0;
-    }
+    };
     let pending = app
         .state::<HistoryState>()
         .lock()
@@ -165,30 +229,40 @@ fn describe_images(app: &AppHandle) -> usize {
         tracing::error!(%error, "images to describe could not be listed");
         Vec::new()
     });
-    for &id in &pending {
-        let description = image_of(app, id).and_then(|image| {
-            let assistant = state.assistant();
-            assistant
-                .as_ref()?
-                .describe(&image)
-                .inspect_err(|error| tracing::warn!(%error, %id, "an image could not be described"))
-                .ok()
-        });
+    let mut saved = 0;
+    for id in pending {
+        let description = match image_of(app, id).map(|image| assistant.describe(&image)) {
+            Some(Ok(description)) => description,
+            Some(Err(error)) if !assistant.is_running() => {
+                state.lose_assistant(app, &assistant, &error.to_string());
+                return saved;
+            }
+            Some(Err(error)) => {
+                tracing::warn!(%error, %id, "an image could not be described");
+                String::new()
+            }
+            None => String::new(),
+        };
         // An image that fails is stored as described, so it is not tried again.
-        let saved = app
-            .state::<HistoryState>()
-            .lock()
-            .set_image_description(id, description.as_deref().unwrap_or_default());
-        if let Err(error) = saved {
-            tracing::error!(%error, %id, "the description of an image could not be saved");
+        match save(
+            app,
+            generation,
+            id,
+            "the description of an image",
+            |history| history.set_image_description(id, &description),
+        ) {
+            Saved::Yes => saved += 1,
+            Saved::Failed => {}
+            Saved::Stale => break,
         }
     }
-    pending.len()
+    saved
 }
 
-/// Makes the vectors of a batch of clips, returning how many were made.
+/// Makes the vectors of a batch of clips, returning how many were saved.
 fn embed_clips(app: &AppHandle) -> usize {
     let state = app.state::<AiState>();
+    let generation = state.generation();
     if state.embedder().is_none() {
         return 0;
     }
@@ -200,13 +274,14 @@ fn embed_clips(app: &AppHandle) -> usize {
         tracing::error!(%error, "clips to embed could not be listed");
         Vec::new()
     });
-    for PendingVector { id, source, input } in &pending {
+    let mut saved = 0;
+    for PendingVector { id, source, input } in pending {
         let vector = {
             let mut embedder = state.embedder();
             let Some(embedder) = embedder.as_mut() else {
-                return 0;
+                break;
             };
-            match input {
+            match &input {
                 VectorInput::Text(text) => embedder.document(text),
                 VectorInput::Image(image) => embedder.image(image),
             }
@@ -216,15 +291,15 @@ fn embed_clips(app: &AppHandle) -> usize {
         let vector = vector
             .inspect_err(|error| tracing::warn!(%error, %id, "a clip could not be embedded"))
             .unwrap_or_default();
-        let saved =
-            app.state::<HistoryState>()
-                .lock()
-                .set_vector(*id, *source, EMBEDDING_MODEL, &vector);
-        if let Err(error) = saved {
-            tracing::error!(%error, %id, "a clip's vector could not be saved");
+        match save(app, generation, id, "a clip's vector", |history| {
+            history.set_vector(id, source, EMBEDDING_MODEL, &vector)
+        }) {
+            Saved::Yes => saved += 1,
+            Saved::Failed => {}
+            Saved::Stale => break,
         }
     }
-    pending.len()
+    saved
 }
 
 fn image_of(app: &AppHandle, id: ClipId) -> Option<Vec<u8>> {
@@ -245,7 +320,7 @@ pub(crate) struct MeaningMatches {
     /// search is English already.
     translated: Vec<ClipSummary>,
     /// Clips related by meaning to the search or to its translation,
-    /// closest first.
+    /// closest first; empty while search by meaning is not open.
     related: Vec<ClipSummary>,
 }
 
@@ -253,7 +328,7 @@ pub(crate) struct MeaningMatches {
 /// meaning.
 ///
 /// # Errors
-/// Fails when search by meaning is not ready or the model fails.
+/// Fails when a model or the history fails.
 pub(crate) fn search_by_meaning(
     app: &AppHandle,
     search: &str,
@@ -261,13 +336,12 @@ pub(crate) fn search_by_meaning(
 ) -> CommandResult<MeaningMatches> {
     let state = app.state::<AiState>();
     let english = state.english_search(search);
-    let vectors = {
-        let mut embedder = state.embedder();
-        let embedder = embedder.as_mut().ok_or(CommandError::MeaningNotReady)?;
-        iter::once(search)
+    let vectors = match state.embedder().as_mut() {
+        Some(embedder) => iter::once(search)
             .chain(english.as_deref())
             .map(|query| embedder.query(query))
-            .collect::<Result<Vec<_>, _>>()?
+            .collect::<Result<Vec<_>, _>>()?,
+        None => Vec::new(),
     };
     let history = app.state::<HistoryState>();
     let history = history.lock();

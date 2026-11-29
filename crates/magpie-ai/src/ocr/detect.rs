@@ -119,15 +119,17 @@ pub(crate) fn boxes(
         .iter()
         .map(|&value| value > PIXEL_THRESHOLD)
         .collect();
+    // Specks are dropped before counting candidates, so a noisy screenshot
+    // cannot use up the limit before its last lines of text.
     regions(&text, width, height)
         .into_iter()
-        .take(MAX_CANDIDATES)
-        .filter_map(|region| {
+        .filter(|region| {
             let core_width = region.right - region.left + 1;
             let core_height = region.bottom - region.top + 1;
-            if core_width.min(core_height) < MIN_CORE_SIDE as usize {
-                return None;
-            }
+            core_width.min(core_height) >= MIN_CORE_SIDE as usize
+        })
+        .take(MAX_CANDIDATES)
+        .filter_map(|region| {
             let score = mean_inside(probabilities, width, &region);
             if score < BOX_THRESHOLD {
                 return None;

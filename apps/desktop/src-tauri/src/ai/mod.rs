@@ -12,7 +12,7 @@ use std::fs;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
-use std::thread;
+use std::thread::{self, JoinHandle};
 
 use magpie_ai::{Assistant, Embedder, ImageReader, Runtime};
 use magpie_models::{Asset, Cleared, Feature, ModelStore, Progress, catalog, local_ai_features};
@@ -97,8 +97,20 @@ pub(crate) struct AiState {
     translations: Mutex<Translations>,
     phase: Mutex<Phase>,
     problem: Mutex<Option<String>>,
-    /// Stops a download when local AI is turned off meanwhile.
-    cancel: Mutex<Option<Arc<AtomicBool>>>,
+    /// Turning on and off, one at a time. Taken before `phase`, and never
+    /// while waiting for the history.
+    activation: Mutex<Activation>,
+}
+
+/// What the last turn on or off started.
+#[derive(Debug, Default)]
+struct Activation {
+    /// Counts turns on and off: work begun under an older count is dropped.
+    generation: u64,
+    /// Stops the download and the loading of this activation.
+    cancel: Arc<AtomicBool>,
+    /// The thread downloading and opening the models, until joined.
+    worker: Option<JoinHandle<()>>,
 }
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -131,7 +143,7 @@ impl AiState {
             translations: Mutex::default(),
             phase: Mutex::new(Phase::Off),
             problem: Mutex::default(),
-            cancel: Mutex::default(),
+            activation: Mutex::default(),
         }
     }
 
@@ -147,10 +159,49 @@ impl AiState {
         lock(&self.assistant).clone()
     }
 
-    /// Replaces the running assistant. The server of the one replaced stops
-    /// once the requests it is answering end.
-    fn set_assistant(&self, assistant: Option<Assistant>) {
-        *lock(&self.assistant) = assistant.map(Arc::new);
+    /// Stops the running assistant's server, even while requests hold it,
+    /// and lets it go.
+    fn stop_assistant(&self) {
+        if let Some(assistant) = lock(&self.assistant).take() {
+            assistant.stop();
+        }
+    }
+
+    /// Counts turns on and off; see [`Activation`].
+    pub(crate) fn generation(&self) -> u64 {
+        lock(&self.activation).generation
+    }
+
+    /// Keeps what an activation opened, unless local AI was turned off (or
+    /// on again) since: what it opened is then dropped, which closes it.
+    fn keep(&self, generation: u64, keep: impl FnOnce(&Self)) -> bool {
+        let activation = lock(&self.activation);
+        if activation.generation != generation {
+            return false;
+        }
+        keep(self);
+        drop(activation);
+        true
+    }
+
+    /// Lets go of an assistant whose server stopped by itself, and says so.
+    pub(crate) fn lose_assistant(&self, app: &AppHandle, lost: &Arc<Assistant>, error: &str) {
+        {
+            let mut assistant = lock(&self.assistant);
+            if !assistant
+                .as_ref()
+                .is_some_and(|current| Arc::ptr_eq(current, lost))
+            {
+                return;
+            }
+            *assistant = None;
+        }
+        tracing::error!(%error, "the assistant stopped");
+        *lock(&self.problem) = Some(
+            "The assistant stopped. Turn artificial intelligence off and on to start it again."
+                .to_owned(),
+        );
+        announce(app);
     }
 
     /// The search in English, when the assistant is running and the search
@@ -202,7 +253,7 @@ impl AiState {
             ready: Capabilities {
                 image_text: self.reader().is_some(),
                 meaning: self.embedder().is_some(),
-                assistant: self.assistant().is_some(),
+                assistant: lock(&self.assistant).is_some(),
             },
             problem: lock(&self.problem).clone(),
         }
@@ -245,6 +296,11 @@ pub(crate) fn set_enabled(app: &AppHandle, enabled: bool) -> CommandResult<()> {
 /// Turns local AI off, deletes its files and forgets what it found.
 pub(crate) fn delete_files(app: &AppHandle) -> CommandResult<()> {
     set_enabled(app, false)?;
+    // Nothing may write a file, or open a model, while they are deleted.
+    let worker = lock(&app.state::<AiState>().activation).worker.take();
+    if let Some(worker) = worker {
+        let _ = worker.join();
+    }
     {
         let history_state = app.state::<HistoryState>();
         let mut history = history_state.lock();
@@ -264,9 +320,13 @@ pub(crate) fn delete_files(app: &AppHandle) -> CommandResult<()> {
 }
 
 /// Stops the assistant server as Magpie quits, where no job object ties it
-/// to Magpie.
+/// to Magpie, and one still starting.
 pub(crate) fn stop(app: &AppHandle) {
-    app.state::<AiState>().set_assistant(None);
+    let state = app.state::<AiState>();
+    lock(&state.activation)
+        .cancel
+        .store(true, Ordering::Relaxed);
+    state.stop_assistant();
 }
 
 /// Rewrites a text as the instruction says, with the running assistant.
@@ -280,51 +340,65 @@ pub(crate) fn assist(app: &AppHandle, instruction: &str, text: &str) -> CommandR
 }
 
 /// Downloads what is missing and opens the models, on a thread of its own.
+/// The thread of an earlier activation, turned off but maybe still winding
+/// down, finishes first: two never touch the files at once.
 fn activate(app: &AppHandle) {
     let state = app.state::<AiState>();
     let Some(assets) = state.assets() else {
         return;
     };
-    if matches!(
-        *lock(&state.phase),
-        Phase::Downloading { .. } | Phase::Loading | Phase::Ready
-    ) {
-        return;
-    }
-    let cancel = Arc::new(AtomicBool::new(false));
-    *lock(&state.cancel) = Some(Arc::clone(&cancel));
-    *lock(&state.problem) = None;
-    set_phase(app, Phase::Downloading { done: 0, total: 0 });
-    let worker = app.clone();
-    let spawned = thread::Builder::new()
-        .name("magpie-ai".to_owned())
-        .spawn(move || {
-            let result = install_and_open(&worker, &assets, &cancel);
-            let phase = match result {
-                // Turned off meanwhile: deactivate already set the phase.
-                _ if cancel.load(Ordering::Relaxed) => return,
-                Ok(()) => Phase::Ready,
-                Err(error) => {
-                    tracing::error!(%error, "local AI could not start");
-                    Phase::Failed { error }
+    {
+        let mut activation = lock(&state.activation);
+        if matches!(
+            *lock(&state.phase),
+            Phase::Downloading { .. } | Phase::Loading | Phase::Ready
+        ) {
+            return;
+        }
+        activation.generation += 1;
+        activation.cancel = Arc::new(AtomicBool::new(false));
+        *lock(&state.problem) = None;
+        *lock(&state.phase) = Phase::Downloading { done: 0, total: 0 };
+        let generation = activation.generation;
+        let cancel = Arc::clone(&activation.cancel);
+        let previous = activation.worker.take();
+        let worker = app.clone();
+        let spawned = thread::Builder::new()
+            .name("magpie-ai".to_owned())
+            .spawn(move || {
+                if let Some(previous) = previous {
+                    let _ = previous.join();
                 }
-            };
-            set_phase(&worker, phase);
-        });
-    if let Err(error) = spawned {
-        set_phase(
-            app,
-            Phase::Failed {
-                error: error.to_string(),
-            },
-        );
+                let phase = match install_and_open(&worker, generation, &assets, &cancel) {
+                    Ok(()) => Phase::Ready,
+                    Err(error) => {
+                        tracing::error!(%error, "local AI could not start");
+                        Phase::Failed { error }
+                    }
+                };
+                set_phase_for(&worker, generation, phase);
+            });
+        match spawned {
+            Ok(handle) => activation.worker = Some(handle),
+            Err(error) => {
+                *lock(&state.phase) = Phase::Failed {
+                    error: error.to_string(),
+                };
+            }
+        }
     }
+    announce(app);
 }
 
 /// Downloads everything with one progress, then opens each model. A part
 /// that fails is reported while the others keep working; only when none
 /// opens does local AI fail.
-fn install_and_open(app: &AppHandle, assets: &[Asset], cancel: &AtomicBool) -> Result<(), String> {
+fn install_and_open(
+    app: &AppHandle,
+    generation: u64,
+    assets: &[Asset],
+    cancel: &AtomicBool,
+) -> Result<(), String> {
     let state = app.state::<AiState>();
     let mut announced = None;
     state
@@ -335,19 +409,19 @@ fn install_and_open(app: &AppHandle, assets: &[Asset], cancel: &AtomicBool) -> R
                 let step = done * 100 / total.max(1) / PROGRESS_STEP_PERCENT;
                 if announced != Some(step) {
                     announced = Some(step);
-                    set_phase(app, Phase::Downloading { done, total });
+                    set_phase_for(app, generation, Phase::Downloading { done, total });
                 }
             },
             cancel,
         )
         .map_err(|error| error.to_string())?;
-    set_phase(app, Phase::Loading);
+    set_phase_for(app, generation, Phase::Loading);
     let mut problems = Vec::new();
     for feature in state.features {
         if cancel.load(Ordering::Relaxed) {
             return Ok(());
         }
-        if let Err(error) = open(&state, feature) {
+        if let Err(error) = open(&state, generation, feature, cancel) {
             tracing::error!(%error, ?feature, "a part of local AI could not start");
             problems.push(error);
         }
@@ -355,11 +429,19 @@ fn install_and_open(app: &AppHandle, assets: &[Asset], cancel: &AtomicBool) -> R
     if problems.len() == state.features.len() {
         return Err(problems.join(" "));
     }
-    *lock(&state.problem) = (!problems.is_empty()).then(|| problems.join(" "));
+    state.keep(generation, |state| {
+        *lock(&state.problem) = (!problems.is_empty()).then(|| problems.join(" "));
+    });
     Ok(())
 }
 
-fn open(state: &AiState, feature: Feature) -> Result<(), String> {
+/// Opens one model and keeps it, unless local AI was turned off meanwhile.
+fn open(
+    state: &AiState,
+    generation: u64,
+    feature: Feature,
+    cancel: &AtomicBool,
+) -> Result<(), String> {
     let path = |asset| state.store.path(&asset);
     match feature {
         Feature::ImageText => {
@@ -370,7 +452,7 @@ fn open(state: &AiState, feature: Feature) -> Result<(), String> {
                 &path(catalog::TEXT_DICTIONARY),
             )
             .map_err(|error| format!("Reading images: {error}."))?;
-            *state.reader() = Some(reader);
+            state.keep(generation, |state| *state.reader() = Some(reader));
         }
         Feature::Meaning => {
             let embedder = Embedder::open(
@@ -380,7 +462,7 @@ fn open(state: &AiState, feature: Feature) -> Result<(), String> {
                 &path(catalog::TOKENIZER),
             )
             .map_err(|error| format!("Search by meaning: {error}."))?;
-            *state.embedder() = Some(embedder);
+            state.keep(generation, |state| *state.embedder() = Some(embedder));
         }
         Feature::Assistant | Feature::AssistantLight => {
             let (model, projector) = if feature == Feature::Assistant {
@@ -394,9 +476,11 @@ fn open(state: &AiState, feature: Feature) -> Result<(), String> {
             let server = catalog::LLAMA_SERVER
                 .map(|asset| state.store.path(&asset))
                 .ok_or("The assistant is not available for this computer.")?;
-            let assistant = Assistant::start(&server, &path(model), &path(projector))
+            let assistant = Assistant::start(&server, &path(model), &path(projector), cancel)
                 .map_err(|error| runtime_hint(&format!("The assistant: {error}")))?;
-            state.set_assistant(Some(assistant));
+            state.keep(generation, |state| {
+                *lock(&state.assistant) = Some(Arc::new(assistant));
+            });
         }
     }
     Ok(())
@@ -427,21 +511,29 @@ fn runtime_hint(error: &str) -> String {
 }
 
 /// Stops a download in progress and closes the models; their files stay.
+/// Whatever the activation still opens is dropped.
 fn deactivate(app: &AppHandle) {
     let state = app.state::<AiState>();
-    if let Some(cancel) = lock(&state.cancel).take() {
-        cancel.store(true, Ordering::Relaxed);
+    {
+        let mut activation = lock(&state.activation);
+        activation.generation += 1;
+        activation.cancel.store(true, Ordering::Relaxed);
+        *lock(&state.phase) = Phase::Off;
+        *lock(&state.problem) = None;
     }
     *state.reader() = None;
     *state.embedder() = None;
-    state.set_assistant(None);
-    *lock(&state.problem) = None;
-    set_phase(app, Phase::Off);
+    state.stop_assistant();
+    announce(app);
 }
 
-fn set_phase(app: &AppHandle, phase: Phase) {
-    *lock(&app.state::<AiState>().phase) = phase;
-    announce(app);
+/// Sets the phase an activation reached, unless local AI was turned off (or
+/// on again) since.
+fn set_phase_for(app: &AppHandle, generation: u64, phase: Phase) {
+    let state = app.state::<AiState>();
+    if state.keep(generation, |state| *lock(&state.phase) = phase) {
+        announce(app);
+    }
 }
 
 fn announce(app: &AppHandle) {

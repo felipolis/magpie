@@ -77,7 +77,7 @@ impl ImageReader {
     /// # Errors
     /// Fails when the image cannot be decoded or a model fails.
     pub fn read(&mut self, encoded: &[u8]) -> Result<ImageText> {
-        let image = image::load_from_memory(encoded)?.to_rgb8();
+        let image = crate::pixels::decode(encoded)?;
         let boxes = self.detect(&image)?;
         let mut pieces = Vec::with_capacity(boxes.len());
         let mut unread_lines = 0;
@@ -118,7 +118,7 @@ impl ImageReader {
     /// Fails when the image cannot be decoded or encoded, or the detector
     /// fails.
     pub fn text_strips(&mut self, encoded: &[u8]) -> Result<Vec<Vec<u8>>> {
-        let image = image::load_from_memory(encoded)?.to_rgb8();
+        let image = crate::pixels::decode(encoded)?;
         let boxes = self.detect(&image)?;
         strips::cut(&image, boxes)
     }

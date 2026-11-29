@@ -1,6 +1,6 @@
 <script lang="ts">
   import Settings2 from '@lucide/svelte/icons/settings-2';
-  import { onMount } from 'svelte';
+  import { onMount, untrack } from 'svelte';
 
   import ComposePanel from '$features/compose/ComposePanel.svelte';
   import { clipActions, type ConvertAction } from '$features/actions/actions';
@@ -93,8 +93,17 @@
   /** The compose panel and a shown secret belong to one clip. */
   const composing = $derived(compose?.clipId === browser.selectedId ? compose : null);
 
+  // Search by meaning coming or going changes what a search finds.
   $effect(() => {
-    browser.meaningReady = ai.ready('meaning');
+    const ready = ai.ready('meaning');
+    untrack(() => {
+      if (browser.meaningReady !== ready) {
+        browser.meaningReady = ready;
+        if (browser.search.trim() !== '') {
+          void browser.reload();
+        }
+      }
+    });
   });
 
   // Choosing another clip closes the panel and hides the secret again.
@@ -140,7 +149,8 @@
 
   /** Ctrl+E edits the selected text; a secret only once it is shown. */
   function editSelected(): void {
-    const clip = browser.detail;
+    // The preview may still be the previous clip's, just after moving.
+    const clip = browser.detail?.id === browser.selectedId ? browser.detail : null;
     const visible = clip?.sensitive === null || clip?.id === revealedId;
     if (clip?.text != null && !clip.textTruncated && visible) {
       startComposing(clip.text);
