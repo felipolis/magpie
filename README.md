@@ -98,7 +98,7 @@ Your history stays in one file, `history.sqlite3`, in Magpie's data folder:
 
 Turn on **Artificial intelligence** in the settings and Magpie can:
 
-- **Find screenshots by the words in them:** it reads the text in every image you copy, in languages written in the Latin alphabet.
+- **Find screenshots by the words in them:** it reads the text in every image you copy, in any script: a fast reader handles the Latin alphabet, and the assistant transcribes the rest (Cyrillic, Chinese, Japanese, Korean, Arabic, Devanagari...).
 - **Find clips by what they mean:** search in your own language and find related clips written in any other, images included, in one list with the literal matches. Your search is also translated to English, so it finds what is written in English word for word. The models understand more than 100 languages, the most widely spoken ones best.
 - **Rewrite before you paste:** in Edit before pasting, fix the writing, make a text more formal, friendlier or shorter, summarize it, or translate it to English, Portuguese or Spanish.
 - **Describe images:** each image gets a short description in English, so searching finds it by what it shows, in any language.
@@ -119,9 +119,9 @@ It is made of open models and runtimes, each downloaded from its official source
 
 | Part | What it does | License |
 | --- | --- | --- |
-| [PP-OCRv5](https://huggingface.co/PaddlePaddle/latin_PP-OCRv5_mobile_rec_onnx) (Latin) | Reads the text in images | Apache 2.0 |
+| [PP-OCRv5](https://huggingface.co/PaddlePaddle/latin_PP-OCRv5_mobile_rec_onnx) (Latin) | Finds the text in images and reads the Latin alphabet | Apache 2.0 |
 | [EmbeddingGemma 2](https://huggingface.co/onnx-community/embeddinggemma-2-ONNX) | Search by meaning, for texts and images | Apache 2.0 |
-| [Gemma 4](https://huggingface.co/ggml-org/gemma-4-E4B-it-GGUF) (E4B, or E2B with less memory) | The assistant and image descriptions | Apache 2.0 |
+| [Gemma 4](https://huggingface.co/ggml-org/gemma-4-E4B-it-GGUF) (E4B, or E2B with less memory) | The assistant, image descriptions, text in other scripts and search translation | Apache 2.0 |
 | [ONNX Runtime](https://onnxruntime.ai) and [llama.cpp](https://github.com/ggml-org/llama.cpp) | Run the models | MIT |
 
 It works on Windows (x64), macOS on Apple silicon and Linux (x86-64); there is no runtime for Intel Macs. On Windows it needs the [Microsoft Visual C++ Redistributable](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist), which most computers already have.
