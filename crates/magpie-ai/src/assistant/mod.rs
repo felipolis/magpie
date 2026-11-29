@@ -169,12 +169,13 @@ impl Assistant {
             const CREATE_NO_WINDOW: u32 = 0x0800_0000;
             command.creation_flags(CREATE_NO_WINDOW);
         }
-        let mut child = command.spawn()?;
+        let child = command.spawn()?;
         // Dropping a child does not end it: a failure from here on must.
         #[cfg(windows)]
-        let job = match job::KillOnClose::new(&child) {
-            Ok(job) => job,
+        let (child, job) = match job::KillOnClose::new(&child) {
+            Ok(job) => (child, job),
             Err(error) => {
+                let mut child = child;
                 let _ = child.kill();
                 let _ = child.wait();
                 return Err(error);
