@@ -29,13 +29,6 @@ pub enum Feature {
 }
 
 impl Feature {
-    pub const ALL: [Self; 4] = [
-        Self::ImageText,
-        Self::Meaning,
-        Self::Assistant,
-        Self::AssistantLight,
-    ];
-
     /// Every file the feature needs, the runtime included; `None` where no
     /// runtime exists for this computer.
     #[must_use]
@@ -47,13 +40,6 @@ impl Feature {
             Self::AssistantLight => (LLAMA_SERVER?, &ASSISTANT_LIGHT),
         };
         Some([&[runtime], models].concat())
-    }
-
-    /// How many bytes turning the feature on downloads at most.
-    #[must_use]
-    pub fn download_size(self) -> Option<u64> {
-        self.assets()
-            .map(|assets| assets.iter().map(|asset| asset.size).sum())
     }
 }
 

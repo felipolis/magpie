@@ -2711,6 +2711,7 @@ version = "0.3.1"
 dependencies = [
  "flate2",
  "hex",
+ "libc",
  "reqwest",
  "rustls",
  "sha2 0.10.9",
@@ -2718,6 +2719,7 @@ dependencies = [
  "tempfile",
  "thiserror 2.0.21",
  "tracing",
+ "windows 0.62.2",
  "zip",
 ]
 

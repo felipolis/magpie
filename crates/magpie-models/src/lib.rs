@@ -6,9 +6,11 @@
 mod asset;
 pub mod catalog;
 mod error;
+mod memory;
 mod store;
 
 pub use asset::{Asset, Packing};
 pub use catalog::Feature;
 pub use error::{Error, Result};
-pub use store::{ModelStore, Progress};
+pub use memory::local_ai_features;
+pub use store::{Cleared, ModelStore, Progress};

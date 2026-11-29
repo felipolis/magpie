@@ -9,6 +9,8 @@ use sha2::{Digest, Sha256};
 use crate::asset::{Asset, Packing};
 use crate::error::{Error, Result};
 
+/// Marks a folder whose files in use are deleted on the next start.
+const CLEAR_ON_START: &str = ".clear-on-start";
 /// Bytes read from the network and written to disk at a time.
 const CHUNK_BYTES: usize = 64 * 1024;
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(30);
@@ -16,6 +18,14 @@ const CONNECT_TIMEOUT: Duration = Duration::from_secs(30);
 const DOWNLOAD_SUFFIX: &str = "download";
 /// A file being unpacked from a download carries this one until it is whole.
 const PARTIAL_SUFFIX: &str = "part";
+
+/// What clearing the folder achieved.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Cleared {
+    All,
+    /// Some files were in use; they go the next time the app starts.
+    OnNextStart,
+}
 
 /// How far an installation has come, in bytes downloaded.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -47,6 +57,42 @@ impl ModelStore {
     #[must_use]
     pub fn has_all(&self, assets: &[Asset]) -> bool {
         assets.iter().all(|asset| self.path(asset).is_file())
+    }
+
+    /// Bytes the folder takes on disk, partial downloads included.
+    #[must_use]
+    pub fn size(&self) -> u64 {
+        folder_size(&self.root)
+    }
+
+    /// Deletes everything in the folder: every model and runtime, and any
+    /// partial download. A file in use (on Windows, a runtime library the
+    /// app loaded) stays, and the folder is marked so that
+    /// [`ModelStore::finish_clearing`] deletes it on the next start.
+    ///
+    /// # Errors
+    /// Fails when a file in use remains and the mark cannot be written.
+    pub fn clear(&self) -> Result<Cleared> {
+        delete_all(&self.root);
+        if !self.root.exists() {
+            return Ok(Cleared::All);
+        }
+        fs::write(self.root.join(CLEAR_ON_START), [])?;
+        Ok(Cleared::OnNextStart)
+    }
+
+    /// Whether files in use are waiting to be deleted on the next start.
+    #[must_use]
+    pub fn clearing_pending(&self) -> bool {
+        self.root.join(CLEAR_ON_START).exists()
+    }
+
+    /// Deletes what an earlier [`ModelStore::clear`] could not, before
+    /// anything loads a file from the folder again.
+    pub fn finish_clearing(&self) {
+        if self.clearing_pending() {
+            delete_all(&self.root);
+        }
     }
 
     /// Downloads every asset that is not there yet. Blocks until done, so it
@@ -84,26 +130,6 @@ impl ModelStore {
                 done += bytes;
                 progress(Progress { done, total });
             })?;
-        }
-        Ok(())
-    }
-
-    /// Deletes the assets that `keep` does not also list: a model whose
-    /// feature was turned off, but not the runtime another feature uses.
-    ///
-    /// # Errors
-    /// Fails when a file exists but cannot be deleted.
-    pub fn remove(&self, assets: &[Asset], keep: &[Asset]) -> Result<()> {
-        for asset in assets.iter().filter(|asset| !keep.contains(asset)) {
-            let path = self.path(asset);
-            let removed = match path.parent() {
-                Some(folder) if asset.packing.is_folder() => fs::remove_dir_all(folder),
-                _ => fs::remove_file(&path),
-            };
-            match removed {
-                Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(error.into()),
-                _ => {}
-            }
         }
         Ok(())
     }
@@ -151,6 +177,36 @@ impl ModelStore {
         let _ = fs::remove_file(&partial);
         unpacked
     }
+}
+
+/// Deletes every file and folder it can under `folder`, and `folder`
+/// itself once empty, going on past files in use.
+fn delete_all(folder: &Path) {
+    if let Ok(entries) = fs::read_dir(folder) {
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if entry.file_type().is_ok_and(|kind| kind.is_dir()) {
+                delete_all(&path);
+            } else if let Err(error) = fs::remove_file(&path) {
+                tracing::debug!(%error, path = %path.display(), "a file in use stays for now");
+            }
+        }
+    }
+    let _ = fs::remove_dir(folder);
+}
+
+fn folder_size(folder: &Path) -> u64 {
+    let Ok(entries) = fs::read_dir(folder) else {
+        return 0;
+    };
+    entries
+        .flatten()
+        .map(|entry| match entry.metadata() {
+            Ok(metadata) if metadata.is_dir() => folder_size(&entry.path()),
+            Ok(metadata) => metadata.len(),
+            Err(_) => 0,
+        })
+        .sum()
 }
 
 fn client() -> Result<reqwest::blocking::Client> {
@@ -408,9 +464,6 @@ mod tests {
 
         assert!(store.has_all(&[asset]));
         assert!(dir.path().join("server/b1/lib.dll").is_file());
-
-        store.remove(&[asset], &[]).unwrap();
-        assert!(!dir.path().join("server/b1").exists());
     }
 
     #[test]
@@ -476,16 +529,47 @@ mod tests {
     }
 
     #[test]
-    fn removing_keeps_what_another_feature_needs() {
+    fn the_folder_size_counts_everything_and_clearing_empties_it() {
         let dir = tempfile::tempdir().unwrap();
-        let store = ModelStore::new(dir.path());
-        let shared = asset(CONTENT, Packing::Plain);
-        install(&store, CONTENT, &shared).unwrap();
+        let store = ModelStore::new(dir.path().join("models"));
+        let asset = asset(CONTENT, Packing::Plain);
+        install(&store, CONTENT, &asset).unwrap();
+        fs::write(dir.path().join("models/model/leftover.download"), b"abc").unwrap();
 
-        store.remove(&[shared], &[shared]).unwrap();
-        assert!(store.has_all(&[shared]));
+        assert_eq!(store.size(), CONTENT.len() as u64 + 3);
 
-        store.remove(&[shared], &[]).unwrap();
-        assert!(!store.has_all(&[shared]));
+        assert_eq!(store.clear().unwrap(), Cleared::All);
+        assert_eq!(store.size(), 0);
+        assert!(!store.has_all(&[asset]));
+        assert!(!store.clearing_pending());
+        assert_eq!(store.clear().unwrap(), Cleared::All);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_file_in_use_is_deleted_on_the_next_start() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = ModelStore::new(dir.path().join("models"));
+        let asset = asset(CONTENT, Packing::Plain);
+        install(&store, CONTENT, &asset).unwrap();
+        // Windows refuses to delete a file opened without delete sharing, as
+        // it does a loaded library.
+        let in_use = {
+            use std::os::windows::fs::OpenOptionsExt as _;
+            /// Read sharing only: no `FILE_SHARE_DELETE`.
+            const FILE_SHARE_READ: u32 = 1;
+            fs::OpenOptions::new()
+                .read(true)
+                .share_mode(FILE_SHARE_READ)
+                .open(store.path(&asset))
+                .unwrap()
+        };
+
+        assert_eq!(store.clear().unwrap(), Cleared::OnNextStart);
+        assert!(store.clearing_pending());
+
+        drop(in_use);
+        store.finish_clearing();
+        assert!(!dir.path().join("models").exists());
     }
 }
