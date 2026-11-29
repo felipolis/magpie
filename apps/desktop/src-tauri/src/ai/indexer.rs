@@ -20,6 +20,8 @@ use crate::state::HistoryState;
 
 /// Clips taken from the history at a time.
 const BATCH: u32 = 8;
+/// Images transcribed at a time: one takes seconds per strip of lines.
+const TRANSCRIPTION_BATCH: u32 = 1;
 /// Images described at a time: a description takes seconds, and new copies
 /// are indexed between two of them.
 const DESCRIPTION_BATCH: u32 = 1;
@@ -48,13 +50,14 @@ pub(super) fn start(app: AppHandle) {
         .spawn(move || {
             loop {
                 let read = read_images(&app);
+                let transcribed = transcribe_images(&app);
                 let described = describe_images(&app);
                 let embedded = embed_clips(&app);
-                if read + described > 0 {
+                if read + transcribed + described > 0 {
                     // Images are now found by their text and description.
                     events::history_changed(&app);
                 }
-                if read + described + embedded == 0 {
+                if read + transcribed + described + embedded == 0 {
                     thread::sleep(IDLE);
                 }
             }
@@ -76,7 +79,7 @@ fn read_images(app: &AppHandle) -> usize {
         Vec::new()
     });
     for &id in &pending {
-        let text = image_of(app, id).and_then(|image| {
+        let read = image_of(app, id).and_then(|image| {
             let mut reader = state.reader();
             let reader = reader.as_mut()?;
             reader
@@ -85,12 +88,64 @@ fn read_images(app: &AppHandle) -> usize {
                 .ok()
         });
         // An image that fails is stored as empty, so it is not tried again.
+        let (text, unread_lines) = read.map_or((String::new(), 0), |read| {
+            (
+                read.text,
+                u32::try_from(read.unread_lines).unwrap_or(u32::MAX),
+            )
+        });
         let saved = app
             .state::<HistoryState>()
             .lock()
-            .set_image_text(id, text.as_deref().unwrap_or_default());
+            .set_image_text(id, &text, unread_lines);
         if let Err(error) = saved {
             tracing::error!(%error, %id, "the text of an image could not be saved");
+        }
+    }
+    pending.len()
+}
+
+/// Has the assistant transcribe an image with text the reader could not
+/// read, strip by strip, returning how many were transcribed.
+fn transcribe_images(app: &AppHandle) -> usize {
+    let state = app.state::<AiState>();
+    let Some(assistant) = state.assistant() else {
+        return 0;
+    };
+    let pending = app
+        .state::<HistoryState>()
+        .lock()
+        .untranscribed_images(TRANSCRIPTION_BATCH);
+    let pending = pending.unwrap_or_else(|error| {
+        tracing::error!(%error, "images to transcribe could not be listed");
+        Vec::new()
+    });
+    for &id in &pending {
+        let strips = image_of(app, id).and_then(|image| {
+            let mut reader = state.reader();
+            reader
+                .as_mut()?
+                .text_strips(&image)
+                .inspect_err(|error| tracing::warn!(%error, %id, "an image could not be cut"))
+                .ok()
+        });
+        let transcript: Option<Vec<String>> = strips.and_then(|strips| {
+            strips
+                .iter()
+                .map(|strip| assistant.transcribe(strip))
+                .collect::<Result<_, _>>()
+                .inspect_err(|error| {
+                    tracing::warn!(%error, %id, "an image could not be transcribed");
+                })
+                .ok()
+        });
+        // An image that fails keeps what was read, and is not tried again.
+        let saved = app
+            .state::<HistoryState>()
+            .lock()
+            .set_image_transcript(id, &transcript.unwrap_or_default().join("\n"));
+        if let Err(error) = saved {
+            tracing::error!(%error, %id, "the transcript of an image could not be saved");
         }
     }
     pending.len()

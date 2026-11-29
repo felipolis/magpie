@@ -19,8 +19,9 @@ pub(crate) const LINE_HEIGHT: u32 = 48;
 const MIN_LINE_WIDTH: u32 = 320;
 /// Wider lines are squeezed to this width.
 const MAX_LINE_WIDTH: u32 = 3200;
-/// Lines whose characters are, on average, less likely than this are noise.
-const MIN_LINE_CONFIDENCE: f32 = 0.5;
+/// Lines whose characters are, on average, less likely than this are not
+/// read: noise, or a script the Latin recognizer does not know.
+pub(crate) const MIN_LINE_CONFIDENCE: f32 = 0.5;
 
 /// The recognizer's input for one line: a BGR CHW tensor of `width` pixels.
 #[derive(Debug)]
@@ -57,14 +58,23 @@ pub(crate) fn prepare(image: &RgbImage, text_box: TextBox) -> Prepared {
     Prepared { tensor, width }
 }
 
+/// A line as the recognizer read it.
+#[derive(Debug, PartialEq)]
+pub(crate) struct Recognized {
+    pub text: String,
+    /// How likely its characters are, on average.
+    pub confidence: f32,
+}
+
 /// Greedy CTC decoding: the likeliest class at each step, repeats merged and
 /// blanks (class 0) dropped. `classes` are the dictionary's characters, with
-/// the space `PaddleOCR` appends after them. Returns `None` for an unsure line.
+/// the space `PaddleOCR` appends after them. Returns `None` when no
+/// character was recognized.
 pub(crate) fn decode(
     probabilities: &[f32],
     class_count: usize,
     classes: &[String],
-) -> Option<String> {
+) -> Option<Recognized> {
     let mut text = String::new();
     let mut confidence = 0.0;
     let mut kept = 0;
@@ -87,8 +97,10 @@ pub(crate) fn decode(
         previous = class;
     }
     let text = text.trim();
-    (kept > 0 && confidence / kept as f32 >= MIN_LINE_CONFIDENCE && !text.is_empty())
-        .then(|| text.to_owned())
+    (kept > 0 && !text.is_empty()).then(|| Recognized {
+        text: text.to_owned(),
+        confidence: confidence / kept as f32,
+    })
 }
 
 #[cfg(test)]
@@ -112,11 +124,17 @@ mod tests {
     fn repeats_merge_and_blanks_split_them() {
         let decoded = decode(&steps(&[1, 1, 0, 1, 2, 0, 4, 3]), 5, &classes());
 
-        assert_eq!(decoded.as_deref(), Some("aab ç"));
+        assert_eq!(
+            decoded,
+            Some(Recognized {
+                text: "aab ç".to_owned(),
+                confidence: 1.0,
+            })
+        );
     }
 
     #[test]
-    fn an_unsure_line_is_dropped() {
+    fn an_unsure_line_says_how_unsure() {
         let mut probabilities = steps(&[1, 2]);
         for value in &mut probabilities {
             if *value > 0.5 {
@@ -124,7 +142,14 @@ mod tests {
             }
         }
 
-        assert_eq!(decode(&probabilities, 5, &classes()), None);
+        let decoded = decode(&probabilities, 5, &classes()).expect("characters were recognized");
+
+        assert!(decoded.confidence < MIN_LINE_CONFIDENCE);
+    }
+
+    #[test]
+    fn only_blanks_recognize_nothing() {
+        assert_eq!(decode(&steps(&[0, 0, 0]), 5, &classes()), None);
     }
 
     #[test]

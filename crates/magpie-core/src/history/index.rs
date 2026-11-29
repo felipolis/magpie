@@ -19,14 +19,36 @@ impl History {
         index::unread_images(self.connection(), limit)
     }
 
-    /// Stores the text read from an image (empty when it held none); the
-    /// image is then found by searching for that text.
+    /// Stores the text read from an image (empty when it held none), and how
+    /// many lines of words in it could not be read; the image is then found
+    /// by searching for that text.
     ///
     /// # Errors
     /// Fails when the database cannot be written.
-    pub fn set_image_text(&mut self, id: ClipId, text: &str) -> Result<()> {
+    pub fn set_image_text(&mut self, id: ClipId, text: &str, unread_lines: u32) -> Result<()> {
         let transaction = self.database.transaction()?;
-        index::set_image_text(&transaction, id, text)?;
+        index::set_image_text(&transaction, id, text, unread_lines)?;
+        transaction.commit()?;
+        Ok(())
+    }
+
+    /// Image clips with lines of words that could not be read, for the
+    /// assistant to transcribe, most recent first.
+    ///
+    /// # Errors
+    /// Fails when the database cannot be read.
+    pub fn untranscribed_images(&self, limit: u32) -> Result<Vec<ClipId>> {
+        index::untranscribed_images(self.connection(), limit)
+    }
+
+    /// Stores the whole text of an image as the assistant transcribed it
+    /// (empty when it could not), in place of what was read.
+    ///
+    /// # Errors
+    /// Fails when the database cannot be written.
+    pub fn set_image_transcript(&mut self, id: ClipId, text: &str) -> Result<()> {
+        let transaction = self.database.transaction()?;
+        index::set_image_transcript(&transaction, id, text)?;
         transaction.commit()?;
         Ok(())
     }
@@ -230,7 +252,7 @@ mod tests {
         let id = image(&mut history);
         assert_eq!(history.unread_images(LIMIT).unwrap(), [id]);
 
-        history.set_image_text(id, "Invoice nº 2026").unwrap();
+        history.set_image_text(id, "Invoice nº 2026", 0).unwrap();
 
         assert_eq!(history.unread_images(LIMIT).unwrap(), NO_IDS);
         assert_eq!(found(&history, "invoice"), [id]);
@@ -245,17 +267,55 @@ mod tests {
         let mut history = history();
         let id = image(&mut history);
 
-        history.set_image_text(id, "").unwrap();
+        history.set_image_text(id, "", 0).unwrap();
 
         assert_eq!(history.unread_images(LIMIT).unwrap(), NO_IDS);
         assert_eq!(history.image_text(id).unwrap(), None);
     }
 
     #[test]
+    fn text_in_another_script_is_transcribed_once() {
+        let mut history = history();
+        let id = image(&mut history);
+        history.set_image_text(id, "15:30", 2).unwrap();
+        assert_eq!(history.untranscribed_images(LIMIT).unwrap(), [id]);
+
+        history
+            .set_image_transcript(id, "Встреча перенесена\nВремя: 15:30")
+            .unwrap();
+
+        assert_eq!(history.untranscribed_images(LIMIT).unwrap(), NO_IDS);
+        assert_eq!(found(&history, "встреча"), [id]);
+    }
+
+    #[test]
+    fn a_failed_transcript_keeps_what_was_read() {
+        let mut history = history();
+        let id = image(&mut history);
+        history.set_image_text(id, "TK-55021", 1).unwrap();
+
+        history.set_image_transcript(id, "").unwrap();
+
+        assert_eq!(history.untranscribed_images(LIMIT).unwrap(), NO_IDS);
+        assert_eq!(history.image_text(id).unwrap().as_deref(), Some("TK-55021"));
+    }
+
+    #[test]
+    fn forgetting_image_text_forgets_what_was_left_to_transcribe() {
+        let mut history = history();
+        let id = image(&mut history);
+        history.set_image_text(id, "", 3).unwrap();
+
+        history.forget_image_text().unwrap();
+
+        assert_eq!(history.untranscribed_images(LIMIT).unwrap(), NO_IDS);
+    }
+
+    #[test]
     fn forgetting_image_text_takes_it_out_of_search() {
         let mut history = history();
         let id = image(&mut history);
-        history.set_image_text(id, "Boarding pass").unwrap();
+        history.set_image_text(id, "Boarding pass", 0).unwrap();
 
         history.forget_image_text().unwrap();
 
@@ -269,7 +329,7 @@ mod tests {
         let id = image(&mut history);
         assert_eq!(history.undescribed_images(LIMIT).unwrap(), [id]);
 
-        history.set_image_text(id, "Gate 12").unwrap();
+        history.set_image_text(id, "Gate 12", 0).unwrap();
         history
             .set_image_description(id, "A boarding pass for a flight to Lisbon.")
             .unwrap();
@@ -366,7 +426,7 @@ mod tests {
         assert_eq!(history.without_vector(MODEL, LIMIT).unwrap(), []);
 
         history
-            .set_image_text(picture, "Gate 12 boarding at 7:40")
+            .set_image_text(picture, "Gate 12 boarding at 7:40", 0)
             .unwrap();
         let words = |text: &str| PendingVector {
             id: picture,

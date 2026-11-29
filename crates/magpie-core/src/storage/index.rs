@@ -104,10 +104,44 @@ pub(crate) fn unread_images(connection: &Connection, limit: u32) -> Result<Vec<C
     Ok(ids)
 }
 
-/// Stores the text read from an image and makes it searchable.
-pub(crate) fn set_image_text(connection: &Connection, id: ClipId, text: &str) -> Result<()> {
+/// Stores the text read from an image, and how many lines of words in it
+/// could not be read, and makes the text searchable.
+pub(crate) fn set_image_text(
+    connection: &Connection,
+    id: ClipId,
+    text: &str,
+    unread_lines: u32,
+) -> Result<()> {
     connection.execute(
-        "UPDATE clips SET image_text = NULLIF(:text, ''), image_read = 1 WHERE id = :id",
+        "UPDATE clips SET image_text = NULLIF(:text, ''), image_read = 1,
+                          image_unread_lines = :unread
+         WHERE id = :id",
+        named_params! { ":id": id, ":text": text, ":unread": unread_lines },
+    )?;
+    refresh_image_search(connection, "c.id = :id", named_params! { ":id": id })
+}
+
+/// Image clips with lines of words that could not be read, most recent
+/// first.
+pub(crate) fn untranscribed_images(connection: &Connection, limit: u32) -> Result<Vec<ClipId>> {
+    let mut statement = connection.prepare(
+        "SELECT id FROM clips WHERE kind = 'image' AND image_unread_lines > 0
+         ORDER BY copied_at DESC LIMIT ?1",
+    )?;
+    let ids = statement
+        .query_map([limit], |row| row.get(0))?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    Ok(ids)
+}
+
+/// Stores the whole text of an image as the assistant transcribed it, in
+/// place of what was read; an empty transcript keeps what was read. Either
+/// way, the image is not transcribed again.
+pub(crate) fn set_image_transcript(connection: &Connection, id: ClipId, text: &str) -> Result<()> {
+    connection.execute(
+        "UPDATE clips SET image_text = coalesce(NULLIF(:text, ''), image_text),
+                          image_unread_lines = 0
+         WHERE id = :id",
         named_params! { ":id": id, ":text": text },
     )?;
     refresh_image_search(connection, "c.id = :id", named_params! { ":id": id })
@@ -180,7 +214,8 @@ fn refresh_image_search(
 /// Forgets every text read from images, once reading them is turned off.
 pub(crate) fn forget_image_text(connection: &Connection) -> Result<()> {
     connection.execute(
-        "UPDATE clips SET image_text = NULL, image_read = 0 WHERE kind = 'image'",
+        "UPDATE clips SET image_text = NULL, image_read = 0, image_unread_lines = 0
+         WHERE kind = 'image'",
         [],
     )?;
     refresh_image_search(connection, "c.kind = 'image'", &[])

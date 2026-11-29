@@ -44,6 +44,8 @@ const TOP_K: u32 = 64;
 const DESCRIPTION_TOKENS: u32 = 128;
 /// Room for a search, translated.
 const SEARCH_TOKENS: u32 = 32;
+/// Room for the text of a strip of a few lines.
+const TRANSCRIPT_TOKENS: u32 = 300;
 /// A rewrite may be longer than its text, but not without bound.
 const MIN_REWRITE_TOKENS: usize = 256;
 
@@ -55,6 +57,9 @@ formatting, names, numbers and links.";
 const DESCRIBE_PROMPT: &str = "Describe this image in English, in one or two short \
 sentences, for finding it later by searching: say what it shows and the most important \
 visible text. Reply with the description only.";
+/// For text in a script the image text reader does not know.
+const TRANSCRIBE_PROMPT: &str = "Transcribe all the text in this image exactly as written, \
+line by line, in its original language and script. Reply with the text only.";
 /// Short words often exist in several languages; the example keeps the
 /// model from taking a Portuguese one for English.
 const TRANSLATE_SYSTEM: &str = "You translate search queries, written in any language, to \
@@ -208,6 +213,21 @@ impl Assistant {
     /// # Errors
     /// Fails when the server fails.
     pub fn describe(&self, png: &[u8]) -> Result<String> {
+        self.look(png, DESCRIBE_PROMPT, DESCRIPTION_TOKENS, TEMPERATURE)
+    }
+
+    /// The text of an encoded image, in any script, as written. Best given
+    /// a strip of a few lines, which the model sees at full size.
+    ///
+    /// # Errors
+    /// Fails when the server fails.
+    pub fn transcribe(&self, png: &[u8]) -> Result<String> {
+        // Exactly what is written, the same every time.
+        self.look(png, TRANSCRIBE_PROMPT, TRANSCRIPT_TOKENS, 0.0)
+    }
+
+    /// Asks about an image.
+    fn look(&self, png: &[u8], prompt: &str, max_tokens: u32, temperature: f64) -> Result<String> {
         let image = format!("data:image/png;base64,{}", BASE64.encode(png));
         // Gemma 4 reads the image before the text.
         self.chat(
@@ -215,11 +235,11 @@ impl Assistant {
                 "role": "user",
                 "content": [
                     { "type": "image_url", "image_url": { "url": image } },
-                    { "type": "text", "text": DESCRIBE_PROMPT },
+                    { "type": "text", "text": prompt },
                 ],
             }]),
-            DESCRIPTION_TOKENS as usize,
-            TEMPERATURE,
+            max_tokens as usize,
+            temperature,
         )
     }
 

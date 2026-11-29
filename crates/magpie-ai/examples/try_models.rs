@@ -61,10 +61,12 @@ fn main() -> Result<(), Box<dyn Error>> {
         &store.path(&catalog::TEXT_DICTIONARY),
     )?;
     let image = std::fs::read(&image_path)?;
-    let text = reader.read(&image)?;
+    let read = reader.read(&image)?;
     println!(
-        "--- text in the image ({:?}) ---\n{text}\n---",
-        started.elapsed()
+        "--- text in the image ({:?}, {} lines not read) ---\n{}\n---",
+        started.elapsed(),
+        read.unread_lines,
+        read.text
     );
 
     let started = Instant::now();

@@ -14,5 +14,5 @@ mod runtime;
 pub use assistant::{Assistant, MAX_TEXT_CHARS};
 pub use embed::{DIMENSIONS, EMBEDDING_MODEL, Embedder};
 pub use error::{Error, Result};
-pub use ocr::ImageReader;
+pub use ocr::{ImageReader, ImageText};
 pub use runtime::Runtime;
