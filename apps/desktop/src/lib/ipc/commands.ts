@@ -5,7 +5,6 @@
 import { invoke } from '@tauri-apps/api/core';
 
 import type {
-  AiFeature,
   AiStatus,
   AvailableUpdate,
   ClipDetail,
@@ -105,9 +104,14 @@ export function getAiStatus(): Promise<AiStatus> {
   return invoke('get_ai_status');
 }
 
-/** Turns a local AI feature on (downloading it) or off (deleting it). */
-export function setAiFeature(feature: AiFeature, enabled: boolean): Promise<AiStatus> {
-  return invoke('set_ai_feature', { feature, enabled });
+/** Turns local AI on (downloading what it needs once) or off (keeping its files). */
+export function setAiEnabled(enabled: boolean): Promise<AiStatus> {
+  return invoke('set_ai_enabled', { enabled });
+}
+
+/** Turns local AI off and deletes its files, freeing the space. */
+export function deleteAiFiles(): Promise<AiStatus> {
+  return invoke('delete_ai_files');
 }
 
 /** A text rewritten by the assistant as the instruction says. */

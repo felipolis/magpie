@@ -25,7 +25,7 @@ pub use history::{History, RecordOutcome, Relevance, SkipReason, VectorInput};
 pub use magpie_detect::{ContentType, Sensitive};
 pub use query::{ClipFilter, ClipQuery};
 pub use settings::{
-    AssistantChoice, DEFAULT_SHORTCUT, HISTORY_LIMIT_RANGE, IgnoredApp, PickAction,
-    RETENTION_DAYS_RANGE, SECRET_LIFETIME_MINUTES, SecretHandling, Settings, Theme,
+    DEFAULT_SHORTCUT, HISTORY_LIMIT_RANGE, IgnoredApp, PickAction, RETENTION_DAYS_RANGE,
+    SECRET_LIFETIME_MINUTES, SecretHandling, Settings, Theme,
 };
 pub use time::Timestamp;

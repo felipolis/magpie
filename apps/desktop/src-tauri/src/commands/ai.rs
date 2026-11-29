@@ -1,48 +1,32 @@
-//! The local AI features, as the settings window and the popup use them.
+//! Magpie's local AI, as the settings window and the popup use it.
 
 use magpie_core::{ClipFilter, ClipSummary};
-use magpie_models::Feature;
-use serde::Deserialize;
 use tauri::{AppHandle, Manager};
 
 use crate::ai::{self, AiState, AiStatus};
 use crate::error::CommandResult;
-
-/// A feature, as the interface names it.
-#[derive(Debug, Clone, Copy, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub(crate) enum AiFeature {
-    ImageText,
-    Meaning,
-    Assistant,
-    AssistantLight,
-}
-
-impl From<AiFeature> for Feature {
-    fn from(feature: AiFeature) -> Self {
-        match feature {
-            AiFeature::ImageText => Self::ImageText,
-            AiFeature::Meaning => Self::Meaning,
-            AiFeature::Assistant => Self::Assistant,
-            AiFeature::AssistantLight => Self::AssistantLight,
-        }
-    }
-}
 
 #[tauri::command]
 pub(crate) async fn get_ai_status(app: AppHandle) -> AiStatus {
     app.state::<AiState>().status()
 }
 
-/// Turns a feature on (downloading what it needs) or off (deleting it).
+/// Turns local AI on (downloading what it needs once) or off (keeping its
+/// files for next time).
 #[tauri::command]
-pub(crate) async fn set_ai_feature(
-    app: AppHandle,
-    feature: AiFeature,
-    enabled: bool,
-) -> CommandResult<AiStatus> {
+pub(crate) async fn set_ai_enabled(app: AppHandle, enabled: bool) -> CommandResult<AiStatus> {
     off_runtime(move || {
-        ai::set_enabled(&app, feature.into(), enabled)?;
+        ai::set_enabled(&app, enabled)?;
+        Ok(app.state::<AiState>().status())
+    })
+    .await
+}
+
+/// Turns local AI off and deletes its files, freeing the space.
+#[tauri::command]
+pub(crate) async fn delete_ai_files(app: AppHandle) -> CommandResult<AiStatus> {
+    off_runtime(move || {
+        ai::delete_files(&app)?;
         Ok(app.state::<AiState>().status())
     })
     .await

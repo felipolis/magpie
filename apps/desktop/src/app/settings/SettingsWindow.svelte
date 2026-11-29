@@ -8,7 +8,7 @@
   import LocalAiSection from '$features/settings/LocalAiSection.svelte';
   import { SettingsEditor } from '$features/settings/settings-editor.svelte';
   import { UpdateStatus } from '$features/updates/update-status.svelte';
-  import { AiFeatures } from '$features/ai/ai-features.svelte';
+  import { LocalAi } from '$features/ai/local-ai.svelte';
   import {
     checkForUpdate,
     getAiStatus,
@@ -17,7 +17,8 @@
     getUpdate,
     installUpdate,
     listSources,
-    setAiFeature,
+    setAiEnabled,
+    deleteAiFiles,
     setLaunchAtLogin,
     updateSettings,
   } from '$lib/ipc/commands';
@@ -37,7 +38,7 @@
     listSources,
     clearHistory,
   });
-  const features = new AiFeatures({ getAiStatus, setAiFeature, onAiStatusChanged });
+  const ai = new LocalAi({ getAiStatus, setAiEnabled, deleteAiFiles, onAiStatusChanged });
   const updates = new UpdateStatus({ getUpdate, checkForUpdate, installUpdate, onUpdateAvailable });
 
   $effect(() => {
@@ -53,7 +54,7 @@
       onSettingsChanged(() => void editor.load()),
       onHistoryChanged(() => void editor.load()),
       updates.watch(),
-      features.watch(),
+      ai.watch(),
     ];
     void editor.load();
 
@@ -82,7 +83,7 @@
   <GeneralSection {editor} />
   <HistorySection {editor} />
   <PrivacySection {editor} />
-  <LocalAiSection {features} />
+  <LocalAiSection {ai} />
   <AboutSection {editor} {updates} />
 </main>
 

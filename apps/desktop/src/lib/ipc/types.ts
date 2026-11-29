@@ -129,21 +129,11 @@ export interface Settings {
   secrets: SecretHandling;
   /** Whether Magpie looks for newer versions on its own. */
   checkForUpdates: boolean;
-  /** Whether copied images are read, so searching finds their text. */
-  readImageText: boolean;
-  /** Whether clips can be found by what they mean. */
-  searchByMeaning: boolean;
-  /** Which assistant model runs, if any. */
-  assistant: AssistantChoice;
+  /** Whether Magpie's local AI is on. */
+  localAi: boolean;
 }
 
-/** `magpie_core::AssistantChoice` */
-export type AssistantChoice = 'off' | 'light' | 'standard';
-
-/** A local AI feature, as the Rust side names it. */
-export type AiFeature = 'imageText' | 'meaning' | 'assistant' | 'assistantLight';
-
-/** Where a local AI feature stands. */
+/** Where Magpie's local AI stands. */
 export type AiPhase =
   | { phase: 'off' }
   | { phase: 'downloading'; done: number; total: number }
@@ -152,12 +142,22 @@ export type AiPhase =
   | { phase: 'failed'; error: string }
   | { phase: 'unavailable' };
 
-export type AiFeatureStatus = AiPhase & {
-  /** What turning it on downloads, in bytes. */
-  downloadSize: number;
-};
+/** What local AI can do right now. */
+export type AiCapability = 'imageText' | 'meaning' | 'assistant';
 
-export type AiStatus = Record<AiFeature, AiFeatureStatus>;
+export type AiStatus = AiPhase & {
+  /** What turning it on downloads at most, in bytes. */
+  downloadSize: number;
+  /** Whether every file it needs is already here. */
+  installed: boolean;
+  /** What its files take on disk now, in bytes. */
+  usedBytes: number;
+  /** Files in use when deleted, freed the next time Magpie starts. */
+  removalPending: boolean;
+  ready: Record<AiCapability, boolean>;
+  /** Why a part did not start, while the others work. */
+  problem: string | null;
+};
 
 /** A newer version of Magpie, ready to install. */
 export interface AvailableUpdate {

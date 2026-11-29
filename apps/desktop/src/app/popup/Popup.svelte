@@ -13,7 +13,7 @@
   import SearchField from '$features/history/SearchField.svelte';
   import PreviewPane from '$features/preview/PreviewPane.svelte';
   import UpdateBanner from '$features/updates/UpdateBanner.svelte';
-  import { AiFeatures } from '$features/ai/ai-features.svelte';
+  import { LocalAi } from '$features/ai/local-ai.svelte';
   import { UpdateStatus } from '$features/updates/update-status.svelte';
   import {
     copyClip,
@@ -32,7 +32,8 @@
     pasteClip,
     pasteText,
     searchByMeaning,
-    setAiFeature,
+    setAiEnabled,
+    deleteAiFiles,
     setClipPinned,
     updateSettings,
   } from '$lib/ipc/commands';
@@ -62,7 +63,7 @@
     setClipPinned,
     deleteClip,
   });
-  const features = new AiFeatures({ getAiStatus, setAiFeature, onAiStatusChanged });
+  const ai = new LocalAi({ getAiStatus, setAiEnabled, deleteAiFiles, onAiStatusChanged });
 
   const updates = new UpdateStatus({ getUpdate, checkForUpdate, installUpdate, onUpdateAvailable });
 
@@ -93,7 +94,7 @@
   const composing = $derived(compose?.clipId === browser.selectedId ? compose : null);
 
   $effect(() => {
-    browser.meaningReady = features.ready('meaning');
+    browser.meaningReady = ai.ready('meaning');
   });
 
   // Choosing another clip closes the panel and hides the secret again.
@@ -226,7 +227,7 @@
       }),
       onSettingsChanged(useSettings),
       updates.watch(),
-      features.watch(),
+      ai.watch(),
     ];
     void getSettings().then((view) => {
       canPaste = view.pasteUnavailable === null;
@@ -335,7 +336,7 @@
           {conversions}
           {primaryAction}
           {alternateAction}
-          onassist={features.ready('assistant') || features.ready('assistantLight') ? assist : null}
+          onassist={ai.ready('assistant') ? assist : null}
           onsubmit={pickComposed}
           onclose={() => {
             compose = null;

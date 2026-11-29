@@ -59,7 +59,8 @@ pub fn run() -> tauri::Result<()> {
         .register_asynchronous_uri_scheme_protocol(assets::SCHEME, assets::handle)
         .invoke_handler(tauri::generate_handler![
             commands::ai::get_ai_status,
-            commands::ai::set_ai_feature,
+            commands::ai::set_ai_enabled,
+            commands::ai::delete_ai_files,
             commands::ai::search_by_meaning,
             commands::ai::assist,
             commands::history::list_clips,
@@ -110,7 +111,10 @@ fn setup(app: &mut App) -> Result<(), error::SetupError> {
     theme::apply(app.handle(), theme);
     app.manage(PasteState::default());
     app.manage(UpdateState::default());
-    app.manage(AiState::new(&data_folder));
+    app.manage(AiState::new(
+        &app.path().app_local_data_dir()?,
+        &data_folder,
+    ));
     app.manage(ClipboardState::new(capture::start(app.handle().clone())?));
 
     // Another application may own the shortcut; Magpie still runs, and the

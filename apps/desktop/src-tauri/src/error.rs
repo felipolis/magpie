@@ -39,6 +39,9 @@ pub(crate) enum CommandError {
 
     #[error("the assistant is not ready yet")]
     AssistantNotReady,
+
+    #[error("the AI files could not all be deleted: {0}")]
+    Files(String),
 }
 
 impl Serialize for CommandError {

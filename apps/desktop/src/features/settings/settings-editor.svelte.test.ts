@@ -15,9 +15,7 @@ const SETTINGS: Settings = {
   showWidget: true,
   secrets: 'forgetSoon',
   checkForUpdates: true,
-  readImageText: false,
-  searchByMeaning: false,
-  assistant: 'off',
+  localAi: false,
 };
 
 function view(settings: Settings, launchAtLogin = false): SettingsView {
