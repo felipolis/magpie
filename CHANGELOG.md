@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.7.0](https://github.com/felipolis/magpie/compare/v0.6.0...v0.7.0) (2026-12-03)
+
+
+### Features
+
+* **ai:** run local AI on the graphics card when there is one ([55f1bb3](https://github.com/felipolis/magpie/commit/55f1bb39e251daf3cf31e712c9e6553fac432071))
+* **history:** encrypt the history on disk ([55f1bb3](https://github.com/felipolis/magpie/commit/55f1bb39e251daf3cf31e712c9e6553fac432071))
+
 ## [0.6.0](https://github.com/felipolis/magpie/compare/v0.5.0...v0.6.0) (2026-11-29)
 
 
