@@ -110,6 +110,11 @@ export function setAiEnabled(enabled: boolean): Promise<AiStatus> {
   return invoke('set_ai_enabled', { enabled });
 }
 
+/** Lets local AI's assistant use the graphics card or not. */
+export function setAiGpu(enabled: boolean): Promise<AiStatus> {
+  return invoke('set_ai_gpu', { enabled });
+}
+
 /** Turns local AI off and deletes its files, freeing the space. */
 export function deleteAiFiles(): Promise<AiStatus> {
   return invoke('delete_ai_files');

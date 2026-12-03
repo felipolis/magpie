@@ -283,7 +283,8 @@ function Save-AiShots {
   Write-Host "  indexing the demo history for $IndexingSeconds s"
   Start-Sleep -Seconds $IndexingSeconds
   [MagpieShot]::SetForegroundWindow([IntPtr]$settings.Current.NativeWindowHandle) | Out-Null
-  [System.Windows.Forms.SendKeys]::SendWait('{END}')
+  # From the end, back up until the section's title shows.
+  [System.Windows.Forms.SendKeys]::SendWait('{END}{UP 5}')
   Start-Sleep -Milliseconds $Settle
   Save-Shot ([MagpieShot]::Capture([IntPtr]$settings.Current.NativeWindowHandle, $CornerRadius)) 'settings-ai.png'
   [MagpieShot]::Close([IntPtr]$settings.Current.NativeWindowHandle)

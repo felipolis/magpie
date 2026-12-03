@@ -26,9 +26,12 @@ magpie-paste = { path = "crates/magpie-paste" }
 
 base64 = "0.23.1"
 blake3 = "1.8.8"
+getrandom = "0.3.4"
 image = { version = "0.25.10", default-features = false, features = ["bmp", "png", "tiff"] }
 regex = "1.13.2"
-rusqlite = { version = "0.43.0", features = ["bundled", "functions"] }
+# SQLCipher, built in: the history is encrypted on disk. Each crate picks its
+# crypto backend per platform (see magpie-core).
+rusqlite = { version = "0.43.0", features = ["functions"] }
 rusqlite_migration = "2.9.0"
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"

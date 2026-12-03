@@ -23,6 +23,15 @@ pub enum Error {
 
     #[error("invalid settings: {0}")]
     InvalidSettings(String),
+
+    #[error("the history file is encrypted with a different key")]
+    Unreadable,
+
+    #[error("the history could not be encrypted: {0}")]
+    EncryptionFailed(String),
+
+    #[error("no encryption key could be made: {0}")]
+    Random(getrandom::Error),
 }
 
 pub type Result<T> = std::result::Result<T, Error>;

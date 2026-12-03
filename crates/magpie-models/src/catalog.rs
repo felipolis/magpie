@@ -172,8 +172,20 @@ const MEANING: [Asset; 5] = [
     TOKENIZER,
 ];
 
-/// llama.cpp's server with its libraries, where a build exists.
+/// llama.cpp's server with its libraries, where a build exists. On Windows
+/// and Linux it is the Vulkan build: it runs the assistant on the graphics
+/// card (dedicated first, integrated otherwise) and on the processor where
+/// there is none, since it loads its Vulkan part only when it can. The
+/// macOS build uses the Apple graphics through Metal.
 pub const LLAMA_SERVER: Option<Asset> = llama_server();
+
+/// Files of earlier versions, deleted when found: the processor-only
+/// llama.cpp that the Vulkan build replaced.
+pub const RETIRED: &[&str] = if cfg!(any(target_os = "windows", target_os = "linux")) {
+    &["llama.cpp/b12774"]
+} else {
+    &[]
+};
 
 /// A file of llama.cpp's release b12774.
 macro_rules! llama_release {
@@ -188,10 +200,10 @@ macro_rules! llama_release {
 const fn llama_server() -> Option<Asset> {
     if cfg!(all(target_os = "windows", target_arch = "x86_64")) {
         Some(Asset {
-            path: "llama.cpp/b12774/llama-server.exe",
-            url: llama_release!("llama-b12774-bin-win-cpu-x64.zip"),
-            sha256: "44b70b20f3374eec3d16a002beceefef33cc3565678caeb3eea5f6cacba61836",
-            size: 25_288_075,
+            path: "llama.cpp/b12774-vulkan/llama-server.exe",
+            url: llama_release!("llama-b12774-bin-win-vulkan-x64.zip"),
+            sha256: "d29a16265d26ef7598209caaf1a544cbfa6abe2858c24b0ce4ae6bff87a76f22",
+            size: 39_160_850,
             packing: Packing::ZipFolder,
         })
     } else if cfg!(all(target_os = "macos", target_arch = "aarch64")) {
@@ -206,10 +218,10 @@ const fn llama_server() -> Option<Asset> {
         })
     } else if cfg!(all(target_os = "linux", target_arch = "x86_64")) {
         Some(Asset {
-            path: "llama.cpp/b12774/llama-server",
-            url: llama_release!("llama-b12774-bin-ubuntu-x64.tar.gz"),
-            sha256: "ab5837cca2317cfb7ecb5f85b550934e7355cd9df74cdde6e106581457034dbb",
-            size: 23_454_685,
+            path: "llama.cpp/b12774-vulkan/llama-server",
+            url: llama_release!("llama-b12774-bin-ubuntu-vulkan-x64.tar.gz"),
+            sha256: "75b7044df1232bd5bc78ffc753f14a5a44d9f3b5c67228b6103705c57084d02d",
+            size: 37_166_104,
             packing: Packing::TarGzFolder {
                 root: "llama-b12774",
             },

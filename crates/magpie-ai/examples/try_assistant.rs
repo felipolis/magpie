@@ -57,6 +57,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         &server,
         &store.path(&model),
         &store.path(&projector),
+        true,
         &AtomicBool::new(false),
     )?;
     println!("ready in {:?}", started.elapsed());

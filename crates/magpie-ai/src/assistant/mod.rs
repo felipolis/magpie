@@ -113,7 +113,8 @@ pub struct Assistant {
 impl Assistant {
     /// Starts `llama-server` with a model and its vision projector, and
     /// waits until the model is loaded; `cancel` stops the wait, and the
-    /// server with it.
+    /// server with it. With `use_gpu`, the server runs the model on the
+    /// graphics card it picks (a dedicated one first), if there is any.
     ///
     /// # Errors
     /// Fails when the server cannot start, exits, is not ready in time, or
@@ -122,6 +123,7 @@ impl Assistant {
         server: &Path,
         model: &Path,
         projector: &Path,
+        use_gpu: bool,
         cancel: &AtomicBool,
     ) -> Result<Self> {
         // reqwest panics without a crypto provider when another crate turned
@@ -155,6 +157,11 @@ impl Assistant {
             // Gemma 4 thinks before answering by default: slow, and not needed.
             .args(["--reasoning", "off"])
             .args(["--cache-ram", "0", "--no-ui"])
+            .args(if use_gpu {
+                &[][..]
+            } else {
+                &["--device", "none"][..]
+            })
             // The key goes through the environment, which other processes
             // cannot read the way they read a command line.
             .env("LLAMA_API_KEY", &key)

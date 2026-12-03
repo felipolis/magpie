@@ -55,6 +55,12 @@ pub(crate) enum SetupError {
     #[error("the history could not be opened: {0}")]
     History(#[from] magpie_core::Error),
 
+    #[error("the history is encrypted and its key cannot be read: {0}")]
+    Locked(crate::vault::VaultError),
+
+    #[error("the unreadable history could not be set aside: {0}")]
+    SetAside(#[from] std::io::Error),
+
     #[error("the clipboard cannot be watched: {0}")]
     Clipboard(#[from] magpie_clipboard::Error),
 

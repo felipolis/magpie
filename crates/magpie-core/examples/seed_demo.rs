@@ -73,7 +73,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     let manifest: Manifest = serde_json::from_str(&fs::read_to_string(&manifest_path)?)?;
     let manifest_dir = manifest_path.parent().unwrap_or(Path::new("."));
 
-    let mut history = History::open(&database)?;
+    let mut history = History::open(&database, None)?;
     let now = Timestamp::now();
     let mut recorded = 0;
     for clip in manifest.clips {

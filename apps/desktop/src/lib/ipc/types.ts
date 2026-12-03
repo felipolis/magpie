@@ -139,6 +139,8 @@ export interface Settings {
   checkForUpdates: boolean;
   /** Whether Magpie's local AI is on. */
   localAi: boolean;
+  /** Whether its assistant may run on the graphics card. */
+  localAiGpu: boolean;
 }
 
 /** Where Magpie's local AI stands. */
@@ -162,6 +164,8 @@ export type AiStatus = AiPhase & {
   usedBytes: number;
   /** Files in use when deleted, freed the next time Magpie starts. */
   removalPending: boolean;
+  /** Whether the assistant may use the graphics card. */
+  gpu: boolean;
   ready: Record<AiCapability, boolean>;
   /** Why a part did not start, while the others work. */
   problem: string | null;
@@ -194,4 +198,6 @@ export interface SettingsView {
   pasteUnavailable: string | null;
   /** How long secrets stay when they are forgotten soon. */
   secretLifetimeMinutes: number;
+  /** Whether the history is encrypted on disk. */
+  historyEncrypted: boolean;
 }

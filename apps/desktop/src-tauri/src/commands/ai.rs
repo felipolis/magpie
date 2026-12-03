@@ -24,6 +24,16 @@ pub(crate) async fn set_ai_enabled(app: AppHandle, enabled: bool) -> CommandResu
     .await
 }
 
+/// Lets the assistant use the graphics card or not.
+#[tauri::command]
+pub(crate) async fn set_ai_gpu(app: AppHandle, enabled: bool) -> CommandResult<AiStatus> {
+    off_runtime(move || {
+        ai::set_gpu(&app, enabled)?;
+        Ok(app.state::<AiState>().status())
+    })
+    .await
+}
+
 /// Turns local AI off and deletes its files, freeing the space.
 #[tauri::command]
 pub(crate) async fn delete_ai_files(app: AppHandle) -> CommandResult<AiStatus> {

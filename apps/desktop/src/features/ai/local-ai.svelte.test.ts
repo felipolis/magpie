@@ -14,6 +14,7 @@ function status(phase: AiPhase, usedBytes = 0): AiStatus {
     installed: usedBytes > 0,
     usedBytes,
     removalPending: false,
+    gpu: true,
     ready: { imageText: ready, meaning: ready, assistant: ready },
     problem: null,
   };
@@ -27,6 +28,7 @@ function fakeApi(initial: AiStatus) {
   const api = {
     getAiStatus: vi.fn(() => Promise.resolve(initial)),
     setAiEnabled: vi.fn((enabled: boolean) => Promise.resolve(enabled ? READY : OFF)),
+    setAiGpu: vi.fn((enabled: boolean) => Promise.resolve({ ...READY, gpu: enabled })),
     deleteAiFiles: vi.fn(() => Promise.resolve(OFF)),
     onAiStatusChanged: vi.fn((handler: (next: AiStatus) => void) => {
       announce = handler;
@@ -73,6 +75,17 @@ describe('LocalAi', () => {
 
     await ai.setEnabled(false);
     expect(ai.on).toBe(false);
+  });
+
+  it('lets its assistant use the graphics card or not', async () => {
+    const api = fakeApi(READY);
+    const ai = new LocalAi(api);
+    await ai.watch();
+
+    await ai.setGpu(false);
+
+    expect(api.setAiGpu).toHaveBeenCalledWith(false);
+    expect(ai.status?.gpu).toBe(false);
   });
 
   it('deletes its files', async () => {

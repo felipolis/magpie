@@ -8,17 +8,28 @@ use magpie_paste::PasteTarget;
 
 /// The clipboard history. Every access is short, so one lock is enough.
 #[derive(Debug)]
-pub(crate) struct HistoryState(Mutex<History>);
+pub(crate) struct HistoryState {
+    history: Mutex<History>,
+    encrypted: bool,
+}
 
 impl HistoryState {
-    pub(crate) fn new(history: History) -> Self {
-        Self(Mutex::new(history))
+    pub(crate) fn new(history: History, encrypted: bool) -> Self {
+        Self {
+            history: Mutex::new(history),
+            encrypted,
+        }
+    }
+
+    /// Whether the history file is encrypted on disk.
+    pub(crate) fn is_encrypted(&self) -> bool {
+        self.encrypted
     }
 
     /// The history, even if a thread panicked while holding it: every
     /// change is a database transaction, so a panic cannot leave it halfway.
     pub(crate) fn lock(&self) -> MutexGuard<'_, History> {
-        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+        self.history.lock().unwrap_or_else(PoisonError::into_inner)
     }
 }
 

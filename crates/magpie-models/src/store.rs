@@ -98,6 +98,21 @@ impl ModelStore {
         }
     }
 
+    /// Deletes files and folders of earlier versions (paths inside the
+    /// folder), before anything loads one.
+    pub fn remove_retired(&self, retired: &[&str]) {
+        for path in retired {
+            let path = self.root.join(path);
+            if path.is_dir() {
+                delete_all(&path);
+            } else if path.is_file()
+                && let Err(error) = fs::remove_file(&path)
+            {
+                tracing::debug!(%error, path = %path.display(), "a retired file stays for now");
+            }
+        }
+    }
+
     /// Downloads every asset that is not there yet. Blocks until done, so it
     /// belongs on a background thread; `cancel` stops it between chunks.
     /// Installing again cancels a clear waiting for the next start: the
@@ -545,6 +560,21 @@ mod tests {
         let error = install(&store, &download, &asset).unwrap_err();
 
         assert!(matches!(error, Error::MissingMember { .. }), "{error}");
+    }
+
+    #[test]
+    fn retired_files_go_and_the_rest_stays() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = ModelStore::new(dir.path());
+        fs::create_dir_all(dir.path().join("llama.cpp/old")).unwrap();
+        fs::write(dir.path().join("llama.cpp/old/llama-server"), b"old").unwrap();
+        fs::create_dir_all(dir.path().join("llama.cpp/new")).unwrap();
+        fs::write(dir.path().join("llama.cpp/new/llama-server"), b"new").unwrap();
+
+        store.remove_retired(&["llama.cpp/old", "llama.cpp/missing"]);
+
+        assert!(!dir.path().join("llama.cpp/old").exists());
+        assert!(dir.path().join("llama.cpp/new/llama-server").is_file());
     }
 
     #[test]

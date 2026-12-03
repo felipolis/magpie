@@ -45,6 +45,8 @@ pub struct Settings {
     /// Whether Magpie's local AI is on: reading text in images, search by
     /// meaning and the assistant, all running on this computer.
     pub local_ai: bool,
+    /// Whether the assistant may run on the graphics card, when there is one.
+    pub local_ai_gpu: bool,
 }
 
 impl Default for Settings {
@@ -62,6 +64,9 @@ impl Default for Settings {
             check_for_updates: true,
             // It downloads several gigabytes, so the user turns it on.
             local_ai: false,
+            // Several times faster where there is a graphics card, and the
+            // same as the processor where there is none.
+            local_ai_gpu: true,
         }
     }
 }

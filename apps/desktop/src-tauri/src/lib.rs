@@ -15,9 +15,9 @@ mod state;
 mod theme;
 mod tray;
 mod updates;
+mod vault;
 mod widget;
 
-use magpie_core::History;
 use tauri::{App, Manager, RunEvent};
 use tauri_plugin_window_state::StateFlags;
 use tracing_subscriber::EnvFilter;
@@ -60,6 +60,7 @@ pub fn run() -> tauri::Result<()> {
         .invoke_handler(tauri::generate_handler![
             commands::ai::get_ai_status,
             commands::ai::set_ai_enabled,
+            commands::ai::set_ai_gpu,
             commands::ai::delete_ai_files,
             commands::ai::search_by_meaning,
             commands::ai::assist,
@@ -103,11 +104,12 @@ fn setup(app: &mut App) -> Result<(), error::SetupError> {
     app.set_activation_policy(tauri::ActivationPolicy::Accessory);
 
     let data_folder = app.path().app_data_dir()?;
-    let history = History::open(&data_folder.join(DATABASE_FILE))?;
+    let (history, encrypted) =
+        vault::open_history(&app.config().identifier, &data_folder.join(DATABASE_FILE))?;
     let shortcut = history.settings().shortcut.clone();
     let show_widget = history.settings().show_widget;
     let theme = history.settings().theme;
-    app.manage(HistoryState::new(history));
+    app.manage(HistoryState::new(history, encrypted));
     theme::apply(app.handle(), theme);
     app.manage(PasteState::default());
     app.manage(UpdateState::default());

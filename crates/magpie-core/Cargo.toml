@@ -9,6 +9,7 @@ publish = false
 
 [dependencies]
 blake3.workspace = true
+getrandom.workspace = true
 image.workspace = true
 magpie-detect.workspace = true
 rusqlite.workspace = true
@@ -18,6 +19,14 @@ serde_json.workspace = true
 thiserror.workspace = true
 unicode-segmentation.workspace = true
 url.workspace = true
+
+# The history database is SQLCipher. macOS encrypts with the system's own
+# CommonCrypto; elsewhere OpenSSL is built in, so nothing needs installing.
+[target.'cfg(target_os = "macos")'.dependencies]
+rusqlite = { workspace = true, features = ["bundled-sqlcipher"] }
+
+[target.'cfg(not(target_os = "macos"))'.dependencies]
+rusqlite = { workspace = true, features = ["bundled-sqlcipher-vendored-openssl"] }
 
 [dev-dependencies]
 tempfile.workspace = true

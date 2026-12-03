@@ -1,0 +1,4 @@
+# The built-in OpenSSL is compiled with debug information it does not ship,
+# so every link would warn that its PDB file is missing (LNK4099).
+[target.'cfg(target_env = "msvc")']
+rustflags = ["-C", "link-arg=/IGNORE:4099"]

@@ -1,0 +1,2 @@
+# Product names the docs spell as written, not as code.
+doc-valid-idents = ["SQLCipher", ".."]

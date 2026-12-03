@@ -33,6 +33,7 @@
     pasteText,
     searchByMeaning,
     setAiEnabled,
+    setAiGpu,
     deleteAiFiles,
     setClipPinned,
     updateSettings,
@@ -63,7 +64,13 @@
     setClipPinned,
     deleteClip,
   });
-  const ai = new LocalAi({ getAiStatus, setAiEnabled, deleteAiFiles, onAiStatusChanged });
+  const ai = new LocalAi({
+    getAiStatus,
+    setAiEnabled,
+    setAiGpu,
+    deleteAiFiles,
+    onAiStatusChanged,
+  });
 
   const updates = new UpdateStatus({ getUpdate, checkForUpdate, installUpdate, onUpdateAvailable });
 

@@ -15,6 +15,10 @@
 
   /** The menu's first entry, which only prompts a choice. */
   const PROMPT = '';
+  const ENCRYPTED =
+    "Your history is encrypted on this computer, with a key kept in your system's credential store.";
+  const UNENCRYPTED =
+    'Your history is saved unencrypted: this system has no credential store to keep its key in. Install one, such as GNOME Keyring, and restart Magpie to encrypt it.';
 
   function secretChoices(minutes: number): readonly { value: SecretHandling; label: string }[] {
     return [
@@ -107,6 +111,7 @@
       label="Password managers"
       description="Copies that password managers mark as private are never saved, whatever these settings say."
     />
+    <SettingRow label="Encryption" description={view.historyEncrypted ? ENCRYPTED : UNENCRYPTED} />
   </SettingsSection>
 {/if}
 

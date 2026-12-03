@@ -48,6 +48,11 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev \
             librsvg2-dev libxdo-dev libssl-dev patchelf
+      # The history is encrypted with OpenSSL, built into Magpie. On Windows it
+      # needs NASM to use the processor's AES instructions; Perl is already there.
+      - name: Install NASM on Windows
+        if: runner.os == 'Windows'
+        uses: ilammy/setup-nasm@v1
       # rust-toolchain.toml selects the toolchain and its components.
       - uses: Swatinem/rust-cache@v2
       - run: cargo fmt --all --check

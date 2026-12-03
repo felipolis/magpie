@@ -33,6 +33,8 @@ pub(crate) struct SettingsView {
     paste_unavailable: Option<&'static str>,
     /// How long secrets stay when they are forgotten soon.
     secret_lifetime_minutes: u32,
+    /// Whether the history is encrypted on disk.
+    history_encrypted: bool,
 }
 
 #[derive(Debug, Serialize)]
@@ -65,7 +67,7 @@ pub(crate) async fn get_settings(app: AppHandle) -> CommandResult<SettingsView> 
 /// Saves new settings. A new shortcut is registered first, so settings that
 /// would leave Magpie without a working shortcut are never saved. Local AI
 /// is left as it is: it is turned on and off by its own command, and the
-/// window's copy may be older.
+/// window's copy may be older. So is the graphics card it uses.
 #[tauri::command]
 pub(crate) async fn update_settings(
     app: AppHandle,
@@ -73,7 +75,9 @@ pub(crate) async fn update_settings(
 ) -> CommandResult<SettingsView> {
     {
         let _saving = SAVING.lock().unwrap_or_else(PoisonError::into_inner);
-        settings.local_ai = app.state::<HistoryState>().lock().settings().local_ai;
+        let current = app.state::<HistoryState>().lock().settings().clone();
+        settings.local_ai = current.local_ai;
+        settings.local_ai_gpu = current.local_ai_gpu;
         apply(&app, &settings)?;
     }
     view(&app)
@@ -147,7 +151,8 @@ fn apply(app: &AppHandle, settings: &Settings) -> CommandResult<()> {
 }
 
 fn view(app: &AppHandle) -> CommandResult<SettingsView> {
-    let settings = app.state::<HistoryState>().lock().settings().clone();
+    let history = app.state::<HistoryState>();
+    let settings = history.lock().settings().clone();
     Ok(SettingsView {
         launch_at_login: app.autolaunch().is_enabled()?,
         shortcut_registered: shortcut::is_registered(app, &settings.shortcut),
@@ -162,5 +167,6 @@ fn view(app: &AppHandle) -> CommandResult<SettingsView> {
             Availability::Unavailable(reason) => Some(reason),
         },
         secret_lifetime_minutes: SECRET_LIFETIME_MINUTES,
+        history_encrypted: history.is_encrypted(),
     })
 }

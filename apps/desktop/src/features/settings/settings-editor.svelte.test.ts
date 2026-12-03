@@ -16,6 +16,7 @@ const SETTINGS: Settings = {
   secrets: 'forgetSoon',
   checkForUpdates: true,
   localAi: false,
+  localAiGpu: true,
 };
 
 function view(settings: Settings, launchAtLogin = false): SettingsView {
@@ -27,6 +28,7 @@ function view(settings: Settings, launchAtLogin = false): SettingsView {
     limits: { historyLimit: { min: 10, max: 10_000 }, retentionDays: { min: 1, max: 3_650 } },
     pasteUnavailable: null,
     secretLifetimeMinutes: 5,
+    historyEncrypted: true,
   };
 }
 

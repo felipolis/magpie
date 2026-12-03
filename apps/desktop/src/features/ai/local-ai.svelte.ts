@@ -6,6 +6,7 @@ import type { AiCapability, AiStatus } from '$lib/ipc/types';
 export interface LocalAiApi {
   getAiStatus(): Promise<AiStatus>;
   setAiEnabled(enabled: boolean): Promise<AiStatus>;
+  setAiGpu(enabled: boolean): Promise<AiStatus>;
   deleteAiFiles(): Promise<AiStatus>;
   onAiStatusChanged(handler: (status: AiStatus) => void): Promise<UnlistenFn>;
 }
@@ -51,6 +52,11 @@ export class LocalAi {
 
   async setEnabled(enabled: boolean): Promise<void> {
     await this.#attempt(() => this.#api.setAiEnabled(enabled));
+  }
+
+  /** Lets its assistant use the graphics card or not. */
+  async setGpu(enabled: boolean): Promise<void> {
+    await this.#attempt(() => this.#api.setAiGpu(enabled));
   }
 
   /** Turns it off and deletes its files. */

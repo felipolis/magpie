@@ -30,4 +30,5 @@ pub use settings::{
     DEFAULT_SHORTCUT, HISTORY_LIMIT_RANGE, IgnoredApp, PickAction, RETENTION_DAYS_RANGE,
     SECRET_LIFETIME_MINUTES, SecretHandling, Settings, Theme,
 };
+pub use storage::encryption::DatabaseKey;
 pub use time::Timestamp;

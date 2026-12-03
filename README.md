@@ -23,7 +23,7 @@
   </picture>
 </p>
 
-Magpie keeps everything you copy (text, links, images and files) so you can find it again and paste it anywhere. It lives in the tray, opens with a shortcut, and never sends anything anywhere: your history is a SQLite file on your computer.
+Magpie keeps everything you copy (text, links, images and files) so you can find it again and paste it anywhere. It lives in the tray, opens with a shortcut, and never sends anything anywhere: your history is an encrypted file on your computer.
 
 Turn on its artificial intelligence and it also finds screenshots by the words in them and clips by what they mean, and rewrites or translates text before you paste it, all running on your computer too.
 
@@ -40,7 +40,7 @@ Turn on its artificial intelligence and it also finds screenshots by the words i
 - **Pins and retention:** pinned clips are kept forever; the rest are limited by count and age.
 - **Artificial intelligence, on your computer:** one switch finds screenshots by the words in them and clips by what they mean, across more than 100 languages, and adds an assistant that rewrites, shortens, summarizes and translates text before you paste it. Optional, and nothing leaves your computer ([more](#artificial-intelligence)).
 - **Updates itself:** Magpie looks for a newer signed release a few times a day and installs it when you say.
-- **Private by design:** copies that password managers mark as private are never saved, applications can be ignored, and capturing can be paused.
+- **Private by design:** your history is encrypted on disk, with its key in your system's credential store; copies that password managers mark as private are never saved, applications can be ignored, and capturing can be paused.
 
 <p align="center">
   <img src="docs/media/widget.png" alt="The magpie in the corner of the screen, with the history it opened above the desktop." width="560">
@@ -110,10 +110,10 @@ Turn on **Artificial intelligence** in the settings and Magpie can:
 
 <p align="center">
   <img src="docs/media/search-images.png" alt="A search finding a screenshot by a word in it, with the image's description." width="49%">
-  <img src="docs/media/settings-ai.png" alt="The artificial intelligence settings: one switch, and the space its files take." width="49%">
+  <img src="docs/media/settings-ai.png" alt="The artificial intelligence settings: one switch, the graphics card, and the space its files take, below the history's encryption." width="49%">
 </p>
 
-It all runs on your computer, on the processor; nothing is sent anywhere, and secrets are never indexed. Turning it on downloads about 3 to 5 GB once, verified against a pinned checksum; the larger assistant model is used on computers with 16 GB of memory or more. While it is on, the assistant uses about 3 to 6 GB of memory. Turning it off keeps the files, so it comes back at once; **Space on this computer** in the settings deletes them.
+It all runs on your computer; nothing is sent anywhere, and secrets are never indexed. The assistant runs on the graphics card when there is one (Vulkan on Windows and Linux, Metal on a Mac), several times faster, and on the processor otherwise; **Use the graphics card** in the settings turns that off. Turning it on downloads about 3 to 5 GB once, verified against a pinned checksum; the larger assistant model is used on computers with 16 GB of memory or more. While it is on, the assistant uses about 3 to 6 GB of memory. Turning it off keeps the files, so it comes back at once; **Space on this computer** in the settings deletes them.
 
 It is made of open models and runtimes, each downloaded from its official source:
 
@@ -139,6 +139,7 @@ On Windows, uninstall Magpie from **Settings › Apps**. The artificial intellig
 | Capture and copy back | ✓ | ✓ | ✓ | ✓ with the data-control protocol (KDE, wlroots compositors); through XWayland on GNOME |
 | Source application | ✓ | ✓ | ✓ | — |
 | Password-manager privacy markers | ✓ | ✓ | ✓ (KDE hint) | ✓ (KDE hint) |
+| Encrypted history | ✓ key in Credential Manager | ✓ key in the keychain | ✓ with a Secret Service such as GNOME Keyring; unencrypted without one | ✓ with a Secret Service such as GNOME Keyring; unencrypted without one |
 | Global shortcut | ✓ | ✓ | ✓ | — (open Magpie from the tray) |
 | Paste into the previous app | ✓ | ✓ after granting Accessibility access | ✓ | — (Magpie copies; press <kbd>Ctrl</kbd> + <kbd>V</kbd>) |
 | The magpie on screen | ✓ | ✓ | ✓ | Shown, but the compositor decides where it goes and whether it stays on top |
@@ -150,7 +151,7 @@ The macOS and Linux backends are built and unit-tested in CI but have not been t
 
 ## Development
 
-Requirements: [Node.js](https://nodejs.org) 22.23 or newer, [pnpm](https://pnpm.io) 12, [Rust](https://rustup.rs) (the toolchain is pinned in `rust-toolchain.toml`) and the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/) for your system.
+Requirements: [Node.js](https://nodejs.org) 22.23 or newer, [pnpm](https://pnpm.io) 12, [Rust](https://rustup.rs) (the toolchain is pinned in `rust-toolchain.toml`) and the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/) for your system. The history is encrypted with [SQLCipher](https://www.zetetic.net/sqlcipher/), built with OpenSSL on Windows and Linux: that build needs Perl and `make` on Linux, and on Windows [Strawberry Perl](https://strawberryperl.com) and [NASM](https://www.nasm.us) in your `PATH` (from PowerShell, not Git Bash, whose Perl cannot build it).
 
 ```sh
 pnpm install
@@ -199,7 +200,7 @@ apps/
     src-tauri/          Windows, tray, shortcut, image protocol, local AI, updates and commands
   site/                 The website (Astro): sections, components and the scripts behind them
 crates/
-  magpie-core/          The history: clip model, SQLite storage, search, retention and the AI index
+  magpie-core/          The history: clip model, encrypted SQLite storage, search, retention and the AI index
   magpie-detect/        What a copied text is (color, JSON, phone...) and whether it is a secret
   magpie-models/        Downloads the AI models and runtimes, pinned and verified
   magpie-ai/            Runs them: reading images, embeddings and the assistant
@@ -218,4 +219,4 @@ tools/release/          The script that writes the download guide into each rele
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE). Magpie includes [SQLCipher](https://github.com/sqlcipher/sqlcipher) (BSD 3-Clause) and, on Windows and Linux, [OpenSSL](https://www.openssl.org) (Apache 2.0).

@@ -9,7 +9,7 @@ publish = false
 
 [dependencies]
 base64.workspace = true
-getrandom = "0.3.4"
+getrandom.workspace = true
 image.workspace = true
 # ONNX Runtime is loaded from the downloaded library, never linked or
 # fetched at build time. Pinned: release candidates change their API.

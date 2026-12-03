@@ -19,7 +19,10 @@
 
   const LABEL = 'Artificial intelligence';
   const WHAT_IT_DOES =
-    'Find screenshots by the words in them and clips by what they mean, in English, Portuguese or Spanish, and rewrite, shorten or translate text before you paste it. It all runs on this computer: nothing is sent anywhere.';
+    'Find screenshots by the words in them and clips by what they mean, in your language or another, and rewrite, shorten or translate text before you paste it. It all runs on this computer: nothing is sent anywhere.';
+  const GPU_LABEL = 'Use the graphics card';
+  const GPU_NOTE =
+    'Describing, reading and rewriting run several times faster on a graphics card. Without one, or with this off, the processor does the work.';
 
   let confirmingDelete = $state(false);
 
@@ -65,6 +68,17 @@
         {/if}
       {/snippet}
     </SettingRow>
+    {#if status.phase !== 'unavailable'}
+      <SettingRow label={GPU_LABEL} description={GPU_NOTE}>
+        <Switch
+          checked={status.gpu}
+          label={GPU_LABEL}
+          onchange={(enabled) => {
+            void ai.setGpu(enabled);
+          }}
+        />
+      </SettingRow>
+    {/if}
     {#if status.removalPending}
       <SettingRow
         label="Space on this computer"

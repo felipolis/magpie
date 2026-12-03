@@ -74,6 +74,8 @@ pub(crate) struct AiStatus {
     used_bytes: u64,
     /// Files in use when they were deleted, freed the next time Magpie starts.
     removal_pending: bool,
+    /// Whether the assistant may use the graphics card.
+    gpu: bool,
     ready: Capabilities,
     /// Why a part did not start, while the others work.
     problem: Option<String>,
@@ -95,6 +97,8 @@ pub(crate) struct AiState {
     assistant: Mutex<Option<Arc<Assistant>>>,
     /// Searches already translated to English.
     translations: Mutex<Translations>,
+    /// Whether the assistant may use the graphics card, as the settings say.
+    gpu: AtomicBool,
     phase: Mutex<Phase>,
     problem: Mutex<Option<String>>,
     /// Turning on and off, one at a time. Taken before `phase`, and never
@@ -131,8 +135,10 @@ impl AiState {
             }
         }
         let store = ModelStore::new(models);
-        // Before any model loads: files that were in use when deleted go now.
+        // Before any model loads: files that were in use when deleted go now,
+        // and so do those of earlier versions.
         store.finish_clearing();
+        store.remove_retired(catalog::RETIRED);
         Self {
             store,
             features: local_ai_features(),
@@ -141,6 +147,7 @@ impl AiState {
             embedder: Mutex::default(),
             assistant: Mutex::default(),
             translations: Mutex::default(),
+            gpu: AtomicBool::new(true),
             phase: Mutex::new(Phase::Off),
             problem: Mutex::default(),
             activation: Mutex::default(),
@@ -250,6 +257,7 @@ impl AiState {
                 .is_some_and(|assets| self.store.has_all(assets)),
             used_bytes: self.store.size(),
             removal_pending: self.store.clearing_pending(),
+            gpu: self.gpu.load(Ordering::Relaxed),
             ready: Capabilities {
                 image_text: self.reader().is_some(),
                 meaning: self.embedder().is_some(),
@@ -276,7 +284,11 @@ fn unique_assets(features: &[Feature]) -> Option<Vec<Asset>> {
 
 /// Starts local AI if the settings have it on, e.g. at launch.
 pub(crate) fn start(app: &AppHandle) {
-    if app.state::<HistoryState>().lock().settings().local_ai {
+    let settings = app.state::<HistoryState>().lock().settings().clone();
+    app.state::<AiState>()
+        .gpu
+        .store(settings.local_ai_gpu, Ordering::Relaxed);
+    if settings.local_ai {
         activate(app);
     }
     indexer::start(app.clone());
@@ -289,6 +301,25 @@ pub(crate) fn set_enabled(app: &AppHandle, enabled: bool) -> CommandResult<()> {
         activate(app);
     } else {
         deactivate(app);
+    }
+    Ok(())
+}
+
+/// Lets the assistant use the graphics card or not, saving the choice. Its
+/// models open again if it is on, which takes a few seconds.
+pub(crate) fn set_gpu(app: &AppHandle, enabled: bool) -> CommandResult<()> {
+    commands::settings::change(app, |settings| settings.local_ai_gpu = enabled)?;
+    let state = app.state::<AiState>();
+    state.gpu.store(enabled, Ordering::Relaxed);
+    let on = !matches!(
+        *lock(&state.phase),
+        Phase::Off | Phase::Unavailable | Phase::Failed { .. }
+    );
+    if on {
+        deactivate(app);
+        activate(app);
+    } else {
+        announce(app);
     }
     Ok(())
 }
@@ -476,8 +507,10 @@ fn open(
             let server = catalog::LLAMA_SERVER
                 .map(|asset| state.store.path(&asset))
                 .ok_or("The assistant is not available for this computer.")?;
-            let assistant = Assistant::start(&server, &path(model), &path(projector), cancel)
-                .map_err(|error| runtime_hint(&format!("The assistant: {error}")))?;
+            let use_gpu = state.gpu.load(Ordering::Relaxed);
+            let assistant =
+                Assistant::start(&server, &path(model), &path(projector), use_gpu, cancel)
+                    .map_err(|error| runtime_hint(&format!("The assistant: {error}")))?;
             state.keep(generation, |state| {
                 *lock(&state.assistant) = Some(Arc::new(assistant));
             });

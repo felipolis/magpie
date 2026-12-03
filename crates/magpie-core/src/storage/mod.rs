@@ -1,6 +1,7 @@
 //! SQLite persistence: the connection, its schema and the queries on it.
 
 pub(crate) mod clips;
+pub(crate) mod encryption;
 pub(crate) mod index;
 pub(crate) mod settings;
 pub(crate) mod sources;
@@ -14,6 +15,7 @@ use rusqlite_migration::{M, Migrations};
 use unicode_segmentation::UnicodeSegmentation;
 
 use crate::error::Result;
+use encryption::DatabaseKey;
 
 /// How long a statement waits for a lock held by another connection.
 const BUSY_TIMEOUT: Duration = Duration::from_secs(5);
@@ -58,11 +60,23 @@ pub(crate) struct Database {
 
 impl Database {
     /// Opens or creates the database file, creating its folder if needed.
-    pub(crate) fn open(path: &Path) -> Result<Self> {
+    /// With a key the file is encrypted, and an unencrypted one is
+    /// encrypted first; without one it is plain SQLite.
+    pub(crate) fn open(path: &Path, key: Option<&DatabaseKey>) -> Result<Self> {
         if let Some(folder) = path.parent() {
             std::fs::create_dir_all(folder)?;
         }
-        Self::prepare(Connection::open(path)?)
+        if let Some(key) = key
+            && encryption::is_plaintext(path)?
+        {
+            encryption::encrypt(path, key)?;
+        }
+        let connection = Connection::open(path)?;
+        if let Some(key) = key {
+            encryption::unlock(&connection, key)?;
+        }
+        encryption::check_readable(&connection)?;
+        Self::prepare(connection)
     }
 
     /// A private database that disappears when dropped.
@@ -129,7 +143,7 @@ mod tests {
     fn opening_a_file_creates_its_folder() {
         let folder = tempfile::tempdir().expect("temporary folder");
         let path = folder.path().join("nested").join("history.sqlite3");
-        Database::open(&path).expect("database opens");
+        Database::open(&path, None).expect("database opens");
         assert!(path.exists());
     }
 }

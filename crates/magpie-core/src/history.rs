@@ -13,6 +13,7 @@ use crate::clip::{ClipDetail, ClipId, ClipKind, ClipSummary, FileEntry, SourceId
 use crate::error::Result;
 use crate::query::ClipQuery;
 use crate::settings::{SECRET_LIFETIME_MINUTES, SecretHandling, Settings};
+use crate::storage::encryption::DatabaseKey;
 use crate::storage::{Database, clips, settings as stored_settings, sources};
 use crate::thumbnail::thumbnail;
 use crate::time::Timestamp;
@@ -56,13 +57,17 @@ pub struct History {
 }
 
 impl History {
-    /// Opens the history stored at `path`, creating it on first use.
+    /// Opens the history stored at `path`, creating it on first use. With a
+    /// key the file is encrypted, and a history saved unencrypted is
+    /// encrypted first.
     ///
     /// # Errors
-    /// Fails when the file cannot be opened or migrated, or holds settings
-    /// that cannot be read.
-    pub fn open(path: &Path) -> Result<Self> {
-        Self::load(Database::open(path)?)
+    /// Returns [`crate::Error::Unreadable`] when the file is encrypted with
+    /// another key, or encrypted and opened without one. Also fails when the
+    /// file cannot be opened, encrypted or migrated, or holds settings that
+    /// cannot be read.
+    pub fn open(path: &Path, key: Option<&DatabaseKey>) -> Result<Self> {
+        Self::load(Database::open(path, key)?)
     }
 
     /// A history that lives in memory only.
@@ -793,7 +798,7 @@ mod tests {
         let folder = tempfile::tempdir().expect("temporary folder");
         let path = folder.path().join("history.sqlite3");
         {
-            let mut history = History::open(&path).expect("opens");
+            let mut history = History::open(&path, None).expect("opens");
             history.record(text("kept"), at(1)).expect("record");
             history
                 .update_settings(
@@ -806,10 +811,111 @@ mod tests {
                 .expect("settings");
         }
 
-        let reopened = History::open(&path).expect("reopens");
+        let reopened = History::open(&path, None).expect("reopens");
 
         assert_eq!(reopened.settings().history_limit, 42);
         assert_eq!(search(&reopened, ""), ["kept"]);
+    }
+
+    fn key() -> DatabaseKey {
+        DatabaseKey::generate().expect("random key")
+    }
+
+    fn is_plain_sqlite(path: &Path) -> bool {
+        std::fs::read(path)
+            .expect("readable")
+            .starts_with(b"SQLite format 3\0")
+    }
+
+    #[test]
+    fn a_history_opened_with_a_key_is_encrypted_on_disk() {
+        let folder = tempfile::tempdir().expect("temporary folder");
+        let path = folder.path().join("history.sqlite3");
+        let key = key();
+        {
+            let mut history = History::open(&path, Some(&key)).expect("opens");
+            history
+                .record(text("a private note"), at(1))
+                .expect("record");
+        }
+
+        assert!(!is_plain_sqlite(&path));
+        let reopened = History::open(&path, Some(&key)).expect("reopens");
+        assert_eq!(search(&reopened, ""), ["a private note"]);
+    }
+
+    #[test]
+    fn an_unencrypted_history_is_encrypted_when_opened_with_a_key() {
+        let folder = tempfile::tempdir().expect("temporary folder");
+        let path = folder.path().join("history.sqlite3");
+        {
+            let mut history = History::open(&path, None).expect("opens");
+            history.record(text("from before"), at(1)).expect("record");
+            history
+                .update_settings(
+                    Settings {
+                        history_limit: 42,
+                        ..Settings::default()
+                    },
+                    at(1),
+                )
+                .expect("settings");
+        }
+        let key = key();
+
+        let encrypted = History::open(&path, Some(&key)).expect("encrypts");
+
+        assert!(!is_plain_sqlite(&path));
+        assert_eq!(encrypted.settings().history_limit, 42);
+        assert_eq!(search(&encrypted, ""), ["from before"]);
+        drop(encrypted);
+        // Reopening applies no migration twice: the schema version came along.
+        let reopened = History::open(&path, Some(&key)).expect("reopens");
+        assert_eq!(search(&reopened, ""), ["from before"]);
+        let leftovers: Vec<_> = std::fs::read_dir(folder.path())
+            .expect("listable")
+            .filter_map(|entry| entry.ok()?.file_name().into_string().ok())
+            .filter(|name| name.contains("encrypting"))
+            .collect();
+        assert!(leftovers.is_empty(), "{leftovers:?}");
+    }
+
+    #[test]
+    fn a_copy_left_by_an_interrupted_encryption_is_replaced() {
+        let folder = tempfile::tempdir().expect("temporary folder");
+        let path = folder.path().join("history.sqlite3");
+        History::open(&path, None)
+            .expect("opens")
+            .record(text("kept"), at(1))
+            .expect("record");
+        std::fs::write(folder.path().join("history.sqlite3-encrypting"), b"half")
+            .expect("leftover");
+
+        let history = History::open(&path, Some(&key())).expect("encrypts");
+
+        assert_eq!(search(&history, ""), ["kept"]);
+    }
+
+    #[test]
+    fn an_encrypted_history_is_unreadable_without_its_key() {
+        let folder = tempfile::tempdir().expect("temporary folder");
+        let path = folder.path().join("history.sqlite3");
+        History::open(&path, Some(&key())).expect("opens");
+
+        assert!(matches!(
+            History::open(&path, Some(&key())),
+            Err(Error::Unreadable)
+        ));
+        assert!(matches!(History::open(&path, None), Err(Error::Unreadable)));
+    }
+
+    #[test]
+    fn keys_round_trip_through_their_bytes_and_never_print() {
+        let key = key();
+
+        assert_eq!(DatabaseKey::from_bytes(key.as_bytes()), Some(key.clone()));
+        assert_eq!(DatabaseKey::from_bytes(&[0; 16]), None);
+        assert_eq!(format!("{key:?}"), "DatabaseKey(..)");
     }
 
     #[test]
@@ -906,7 +1012,7 @@ mod tests {
         let folder = tempfile::tempdir().expect("temporary folder");
         let path = folder.path().join("history.sqlite3");
         let id = {
-            let mut history = History::open(&path).expect("history opens");
+            let mut history = History::open(&path, None).expect("history opens");
             let id = added(history.record(text("#1FA39A"), at(0)).expect("record"));
             history
                 .connection()
@@ -917,7 +1023,7 @@ mod tests {
                 .expect("forget the detection");
             id
         };
-        let history = History::open(&path).expect("history reopens");
+        let history = History::open(&path, None).expect("history reopens");
         assert_eq!(
             history.detail(id).expect("detail").summary.content_type,
             Some(ContentType::Color)
