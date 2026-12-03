@@ -10,13 +10,18 @@
     "node": ">=22.23.4"
   },
   "scripts": {
-    "dev": "pnpm --filter @magpie/desktop tauri dev",
-    "build": "pnpm --filter @magpie/desktop tauri build",
+    "dev:desktop": "pnpm --filter @magpie/desktop tauri dev",
+    "dev:site": "pnpm --filter @magpie/site dev",
+    "build:desktop": "pnpm --filter @magpie/desktop tauri build --no-sign",
+    "build:site": "pnpm --filter @magpie/site build",
     "check": "pnpm --recursive run check && tsc --project tools/tsconfig.json",
     "test": "pnpm --recursive run test",
     "lint": "eslint .",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "verify": "pnpm verify:interface && pnpm verify:rust",
+    "verify:interface": "pnpm format:check && pnpm lint && pnpm check && pnpm test",
+    "verify:rust": "cargo fmt --all --check && cargo clippy --workspace --all-targets --locked -- --deny warnings && cargo test --workspace --locked"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

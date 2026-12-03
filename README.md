@@ -153,23 +153,27 @@ The macOS and Linux backends are built and unit-tested in CI but have not been t
 
 Requirements: [Node.js](https://nodejs.org) 22.23 or newer, [pnpm](https://pnpm.io) 12, [Rust](https://rustup.rs) (the toolchain is pinned in `rust-toolchain.toml`) and the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/) for your system. The history is encrypted with [SQLCipher](https://www.zetetic.net/sqlcipher/), built with OpenSSL on Windows and Linux: that build needs Perl and `make` on Linux, and on Windows [Strawberry Perl](https://strawberryperl.com) and [NASM](https://www.nasm.us) in your `PATH` (from PowerShell, not Git Bash, whose Perl cannot build it).
 
+Every command runs from the repository root:
+
 ```sh
-pnpm install
-pnpm dev                              # run the desktop app
-pnpm build                            # build installers for this system
-pnpm --filter @magpie/site dev        # run the website
+pnpm install --frozen-lockfile
+pnpm dev:desktop        # the app
+pnpm dev:site           # the website
+pnpm verify             # every check CI runs
 ```
+
+| Script | What it does |
+| --- | --- |
+| `pnpm dev:desktop`, `pnpm build:desktop` | Opens the app while you work on it, reloading as the code changes; builds an installer for this system into `target/release/bundle`, without the update signature only releases have |
+| `pnpm dev:site`, `pnpm build:site` | Serves the website while you work on it; builds it into `apps/site/dist` |
+| `pnpm verify` | Both below, as CI runs them |
+| `pnpm verify:interface` | Prettier, ESLint, the type checks and the Vitest tests |
+| `pnpm verify:rust` | rustfmt, Clippy and the Rust tests |
+| `pnpm format` | Formats the code with Prettier |
+
+Each app keeps its own scripts too (`apps/desktop` and `apps/site`); the ones above call them.
 
 The website is published to Cloudflare Workers by `.github/workflows/site.yml` whenever it changes on `main`.
-
-Checks, as CI runs them:
-
-```sh
-pnpm format:check && pnpm lint && pnpm check && pnpm test
-cargo fmt --all --check
-cargo clippy --workspace --all-targets -- --deny warnings
-cargo test --workspace
-```
 
 Some Windows tests only run on request: the clipboard ones replace what is on your clipboard, and one asks the Windows shell for an application icon, which CI runners do not always provide:
 
