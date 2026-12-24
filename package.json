@@ -21,7 +21,8 @@
     "format:check": "prettier --check .",
     "verify": "pnpm verify:interface && pnpm verify:rust",
     "verify:interface": "pnpm format:check && pnpm lint && pnpm check && pnpm test",
-    "verify:rust": "cargo fmt --all --check && cargo clippy --workspace --all-targets --locked -- --deny warnings && cargo test --workspace --locked"
+    "verify:rust": "cargo fmt --all --check && cargo clippy --workspace --all-targets --locked -- --deny warnings && cargo test --workspace --locked",
+    "clean:all": "node tools/clean.ts"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

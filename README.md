@@ -170,8 +170,11 @@ pnpm verify             # every check CI runs
 | `pnpm verify:interface` | Prettier, ESLint, the type checks and the Vitest tests |
 | `pnpm verify:rust` | rustfmt, Clippy and the Rust tests |
 | `pnpm format` | Formats the code with Prettier |
+| `pnpm clean:all` | Frees the disk: deletes everything generated or downloaded (see below) |
 
 Each app keeps its own scripts too (`apps/desktop` and `apps/site`); the ones above call them.
+
+Building fills the disk: Rust's `target` folder alone can pass 60 GB. `pnpm clean:all` deletes the builds, the installed dependencies, the AI models, the demo app's data and Tauri's cache (shared with your other projects, which download again what they need). It keeps your clipboard history, Magpie's settings, any `.env` file, and the caches of pnpm and Cargo. Close Magpie first, and expect the next run to download and compile everything again. The models are the installed Magpie's too: with its artificial intelligence on, it downloads them again as soon as it opens.
 
 The website is published to Cloudflare Workers by `.github/workflows/site.yml` whenever it changes on `main`.
 
@@ -217,6 +220,7 @@ brand/                  The artwork: app icon, the magpie's poses and the illust
 docs/media/             Screenshots for this README and the website
 tools/media/            The demo history and the script that takes the screenshots
 tools/release/          The script that writes the download guide into each release
+tools/clean.ts          Deletes everything generated or downloaded, for `pnpm clean:all`
 ```
 
 `magpie-core` knows nothing about windows or operating systems, so its rules are tested with an in-memory database. `magpie-clipboard` turns each clipboard change into a capture for it.
