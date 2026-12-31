@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.8.0](https://github.com/felipolis/magpie/compare/v0.7.0...v0.8.0) (2026-12-31)
+
+
+### Features
+
+* **ai:** download local AI with one button and pick the graphics card by itself ([7efa608](https://github.com/felipolis/magpie/commit/7efa608d314a0c04e8597fe84f3b46b6e71c6c33))
+* **ai:** read images with PP-OCRv6 and translate searches better ([5f473ce](https://github.com/felipolis/magpie/commit/5f473ce00c6893747d9fad72b3579fb6b8e6352e))
+* give Magpie a friendlier look, in the app and on the site ([7efa608](https://github.com/felipolis/magpie/commit/7efa608d314a0c04e8597fe84f3b46b6e71c6c33))
+
 ## [0.7.0](https://github.com/felipolis/magpie/compare/v0.6.0...v0.7.0) (2026-12-03)
 
 
