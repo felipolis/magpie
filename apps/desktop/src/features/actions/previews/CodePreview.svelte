@@ -30,25 +30,32 @@
   }
 
   .language {
-    margin: 0;
-    color: var(--color-text-subtle);
+    align-self: flex-start;
+    padding: var(--space-0-5) var(--space-2);
+    border-radius: var(--radius-full);
+    background: var(--color-accent-soft);
+    color: var(--color-accent);
     font-size: var(--text-xs);
+    font-weight: var(--weight-bold);
   }
 
   pre {
     flex: 1;
     min-height: 0;
     margin: 0;
-    padding: var(--space-3);
+    padding: var(--space-4);
     overflow: auto;
-    border: var(--border-width) solid var(--color-border);
-    border-radius: var(--radius-md);
+    border-radius: var(--radius-lg);
     background: var(--color-surface-sunken);
     font-family: var(--font-mono);
     font-size: var(--text-sm);
     line-height: var(--leading-normal);
     user-select: text;
     cursor: text;
+  }
+
+  code {
+    font-family: inherit;
   }
 
   pre :global(.hljs-keyword),

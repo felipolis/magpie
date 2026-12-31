@@ -15,8 +15,8 @@
   iframe {
     width: 100%;
     height: 100%;
-    border: var(--border-width) solid var(--color-border);
-    border-radius: var(--radius-md);
+    border: var(--border-width) solid var(--color-line);
+    border-radius: var(--radius-lg);
     background: var(--color-document-background);
   }
 </style>

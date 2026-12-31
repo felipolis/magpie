@@ -10,11 +10,13 @@
 <ul class="files" data-kind="files">
   {#each files as file (file.path)}
     <li class:missing={!file.exists}>
-      {#if file.exists}
-        <FileIcon aria-hidden="true" />
-      {:else}
-        <FileX aria-hidden="true" />
-      {/if}
+      <span class="icon">
+        {#if file.exists}
+          <FileIcon aria-hidden="true" />
+        {:else}
+          <FileX aria-hidden="true" />
+        {/if}
+      </span>
       <div class="text">
         <span class="name">{file.name}</span>
         <span class="path">{file.path}</span>
@@ -30,7 +32,7 @@
   .files {
     display: flex;
     flex-direction: column;
-    gap: var(--space-1);
+    gap: var(--space-2);
     height: 100%;
     margin: 0;
     padding: 0;
@@ -39,14 +41,25 @@
   }
 
   li {
-    --icon-size: var(--size-icon-lg);
     display: flex;
     align-items: center;
     gap: var(--space-3);
-    padding: var(--space-2);
-    border-radius: var(--radius-md);
+    padding: var(--space-2-5) var(--space-3);
+    border-radius: var(--radius-lg);
     background: var(--color-surface-sunken);
-    color: var(--kind-color);
+  }
+
+  .icon {
+    --icon-size: var(--size-icon-md);
+
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: var(--size-control);
+    height: var(--size-control);
+    border-radius: var(--radius-md);
+    background: var(--kind-tile);
+    color: var(--kind-ink);
   }
 
   .text {
@@ -58,7 +71,6 @@
 
   .name,
   .path {
-    color: var(--color-text-muted);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -66,10 +78,11 @@
   }
 
   .name {
-    color: var(--color-text);
+    font-weight: var(--weight-bold);
   }
 
   .path {
+    color: var(--color-text-muted);
     font-size: var(--text-sm);
   }
 
@@ -80,9 +93,11 @@
 
   .badge {
     flex: none;
-    padding: 0 var(--space-2);
+    padding: var(--space-0-5) var(--space-2);
     border-radius: var(--radius-full);
-    background: var(--color-warning-soft);
+    background: var(--color-butter);
+    color: var(--color-on-butter);
     font-size: var(--text-xs);
+    font-weight: var(--weight-bold);
   }
 </style>

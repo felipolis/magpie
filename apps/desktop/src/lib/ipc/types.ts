@@ -139,8 +139,6 @@ export interface Settings {
   checkForUpdates: boolean;
   /** Whether Magpie's local AI is on. */
   localAi: boolean;
-  /** Whether its assistant may run on the graphics card. */
-  localAiGpu: boolean;
 }
 
 /** Where Magpie's local AI stands. */
@@ -156,7 +154,7 @@ export type AiPhase =
 export type AiCapability = 'imageText' | 'meaning' | 'assistant';
 
 export type AiStatus = AiPhase & {
-  /** What turning it on downloads at most, in bytes. */
+  /** What turning it on still has to download, in bytes. */
   downloadSize: number;
   /** Whether every file it needs is already here. */
   installed: boolean;
@@ -164,8 +162,6 @@ export type AiStatus = AiPhase & {
   usedBytes: number;
   /** Files in use when deleted, freed the next time Magpie starts. */
   removalPending: boolean;
-  /** Whether the assistant may use the graphics card. */
-  gpu: boolean;
   ready: Record<AiCapability, boolean>;
   /** Why a part did not start, while the others work. */
   problem: string | null;

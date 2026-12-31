@@ -1,0 +1,153 @@
+/*
+  Magpie's design system, shared by the app and the website.
+
+  A magpie is ink black and white, its wings glow from mint to violet, and it
+  loves anything shiny. So: ink letters on a pale lilac sky, white cards,
+  gold for what matters, and one candy color for each kind of clip. Shapes
+  are flat and round, titles are chunky, and buttons sink when pressed.
+
+  Each of them adds only what it alone needs: the app its dark theme and
+  window sizes, the website its page layout.
+*/
+
+@import '@fontsource/titan-one/latin-400.css';
+@import '@fontsource/titan-one/latin-ext-400.css';
+@import '@fontsource-variable/figtree/index.css';
+@import '@fontsource-variable/jetbrains-mono/index.css';
+
+:root {
+  /* Typography. The system fonts cover the scripts the bundled ones lack. */
+  --font-display: 'Titan One', 'Figtree Variable', 'Segoe UI', system-ui, sans-serif;
+  --font-body:
+    'Figtree Variable', 'Segoe UI Variable Text', 'Segoe UI', -apple-system, BlinkMacSystemFont,
+    system-ui, Ubuntu, Cantarell, 'Noto Sans', sans-serif;
+  --font-mono: 'JetBrains Mono Variable', 'Cascadia Code', 'SF Mono', Menlo, Consolas, monospace;
+
+  /* The display font has a single, already heavy, weight. */
+  --weight-display: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+  --weight-bold: 700;
+
+  /* Spacing, on a 4px grid */
+  --space-0-5: 0.125rem;
+  --space-1: 0.25rem;
+  --space-1-5: 0.375rem;
+  --space-2: 0.5rem;
+  --space-2-5: 0.625rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.25rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --space-10: 2.5rem;
+  --space-12: 3rem;
+  --space-16: 4rem;
+  --space-24: 6rem;
+
+  /* Shape */
+  --radius-sm: 0.5rem;
+  --radius-md: 0.75rem;
+  --radius-lg: 1rem;
+  --radius-xl: 1.5rem;
+  --radius-2xl: 2.25rem;
+  --radius-full: 999px;
+  --border-width: 2px;
+  --focus-ring-width: 3px;
+  --opacity-disabled: 0.45;
+  --icon-stroke: 2.25;
+
+  /* The solid base a button stands on, and how far it sinks when pressed. */
+  --depth: 0.25rem;
+  --depth-sm: 0.1875rem;
+
+  /* Motion */
+  --duration-fast: 120ms;
+  --duration-normal: 220ms;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+
+  /* The magpie's plumage */
+  --color-plumage: #14131f;
+
+  /* Candy colors: a tile, and the ink that reads on it. They stay the same at night. */
+  --color-gold: #ffd259;
+  --color-on-gold: #4a3300;
+  --color-butter: #ffe9a6;
+  --color-on-butter: #694a00;
+  --color-sky: #c6e4ff;
+  --color-on-sky: #0f4c81;
+  --color-mint: #bcf4d1;
+  --color-on-mint: #0c5836;
+  --color-peach: #ffd3c2;
+  --color-on-peach: #87300f;
+  --color-lilac: #ddd5ff;
+  --color-on-lilac: #3b2790;
+  --color-rose: #ffd0e2;
+  --color-on-rose: #8a1d52;
+
+  --shadow-card: 0 0.0625rem 0 rgb(25 22 39 / 4%), 0 0.5rem 1.25rem -0.75rem rgb(25 22 39 / 16%);
+  --shadow-float: 0 1rem 2.5rem -0.75rem rgb(25 22 39 / 32%);
+}
+
+/*
+  Paper and ink. Naming the light theme on an element brings these back for
+  what sits on a candy color, which stays bright at night too.
+*/
+:root,
+[data-theme='light'] {
+  color-scheme: light;
+  --color-canvas: #efeefd;
+  --color-surface: #ffffff;
+  --color-surface-sunken: #f5f4fe;
+  --color-line: #e2dff6;
+  --color-line-strong: #c9c4e8;
+  --color-text: #191627;
+  --color-text-muted: #565170;
+  --color-text-subtle: #706b8c;
+  --color-accent: #6247e8;
+  --color-accent-soft: #ebe7ff;
+  --color-danger: #c4312a;
+  --color-danger-soft: #ffe3df;
+  --color-focus-ring: #6247e8;
+
+  /* The main button is as black as the bird. */
+  --color-primary: #2b2740;
+  --color-primary-hover: #3a3555;
+  --color-primary-base: #0e0c18;
+  --color-on-primary: #ffffff;
+}
+
+/*
+  Anything tagged with a clip kind gets that kind's colors, so every
+  component colors kinds the same way: --kind-tile behind, --kind-ink on it.
+*/
+[data-kind='text'] {
+  --kind-tile: var(--color-butter);
+  --kind-ink: var(--color-on-butter);
+}
+
+[data-kind='link'] {
+  --kind-tile: var(--color-sky);
+  --kind-ink: var(--color-on-sky);
+}
+
+[data-kind='image'] {
+  --kind-tile: var(--color-mint);
+  --kind-ink: var(--color-on-mint);
+}
+
+[data-kind='files'] {
+  --kind-tile: var(--color-peach);
+  --kind-ink: var(--color-on-peach);
+}
+
+[data-kind='secret'] {
+  --kind-tile: var(--color-lilac);
+  --kind-ink: var(--color-on-lilac);
+}
+
+[data-kind='pinned'] {
+  --kind-tile: var(--color-rose);
+  --kind-ink: var(--color-on-rose);
+}

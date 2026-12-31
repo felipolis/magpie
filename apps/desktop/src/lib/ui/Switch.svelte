@@ -26,40 +26,37 @@
 
 <style>
   .switch {
+    --inset: var(--space-1);
+
     position: relative;
     flex: none;
     width: var(--size-switch-width);
     height: var(--size-switch-height);
     padding: 0;
-    border: var(--border-width) solid var(--color-border-strong);
+    border: none;
     border-radius: var(--radius-full);
-    background: var(--color-surface-sunken);
-    transition:
-      background-color var(--duration-normal) var(--ease-standard),
-      border-color var(--duration-normal) var(--ease-standard);
+    background: var(--color-line-strong);
+    transition: background-color var(--duration-normal) var(--ease-standard);
   }
 
   .thumb {
     position: absolute;
-    inset-block: var(--space-0-5);
-    left: var(--space-0-5);
+    top: var(--inset);
+    bottom: var(--inset);
+    left: var(--inset);
     aspect-ratio: 1;
     border-radius: var(--radius-full);
-    background: var(--color-text-subtle);
-    transition:
-      translate var(--duration-normal) var(--ease-standard),
-      background-color var(--duration-normal) var(--ease-standard);
+    background: var(--color-surface);
+    transition: transform var(--duration-normal) var(--ease-spring);
   }
 
   .switch[aria-checked='true'] {
-    border-color: var(--color-accent);
     background: var(--color-accent);
   }
 
   .switch[aria-checked='true'] .thumb {
     /* The distance between the two thumb positions: track width minus height. */
-    translate: calc(var(--size-switch-width) - var(--size-switch-height)) 0;
-    background: var(--color-accent-text);
+    transform: translateX(calc(var(--size-switch-width) - var(--size-switch-height)));
   }
 
   .switch:disabled {

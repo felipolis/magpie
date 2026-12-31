@@ -6,7 +6,10 @@
   import HistorySection from '$features/settings/HistorySection.svelte';
   import PrivacySection from '$features/settings/PrivacySection.svelte';
   import LocalAiSection from '$features/settings/LocalAiSection.svelte';
+  import { PAGES, type SectionId } from '$features/settings/sections';
   import { SettingsEditor } from '$features/settings/settings-editor.svelte';
+  import SettingsHero from '$features/settings/SettingsHero.svelte';
+  import SettingsTabs from '$features/settings/SettingsTabs.svelte';
   import { UpdateStatus } from '$features/updates/update-status.svelte';
   import { LocalAi } from '$features/ai/local-ai.svelte';
   import {
@@ -18,7 +21,6 @@
     installUpdate,
     listSources,
     setAiEnabled,
-    setAiGpu,
     deleteAiFiles,
     setLaunchAtLogin,
     updateSettings,
@@ -30,7 +32,8 @@
     onUpdateAvailable,
   } from '$lib/ipc/events';
   import { applyTheme, followSystemTheme } from '$lib/theme';
-  import BrandMark from '$lib/ui/BrandMark.svelte';
+
+  const PANEL_ID = 'settings-page';
 
   const editor = new SettingsEditor({
     getSettings,
@@ -42,11 +45,12 @@
   const ai = new LocalAi({
     getAiStatus,
     setAiEnabled,
-    setAiGpu,
     deleteAiFiles,
     onAiStatusChanged,
   });
   const updates = new UpdateStatus({ getUpdate, checkForUpdate, installUpdate, onUpdateAvailable });
+
+  let current = $state<SectionId>('general');
 
   $effect(() => {
     if (editor.view) {
@@ -77,68 +81,75 @@
 </script>
 
 <main>
-  <header>
-    <BrandMark size="large" />
-    <div>
-      <h1>Settings</h1>
-      <p>Magpie keeps everything you copy, privately, on this computer.</p>
+  <!-- Keyed, so each page starts at its top and rises into place. -->
+  {#key current}
+    <div class="scroller">
+      <div class="page" id={PANEL_ID} role="tabpanel" aria-labelledby="tab-{current}">
+        {#each PAGES.filter((page) => page.id === current) as page (page.id)}
+          <SettingsHero {page} />
+        {/each}
+        {#if editor.error}
+          <p class="error" role="alert">{editor.error}</p>
+        {/if}
+        {#if current === 'general'}
+          <GeneralSection {editor} />
+        {:else if current === 'history'}
+          <HistorySection {editor} />
+        {:else if current === 'privacy'}
+          <PrivacySection {editor} />
+        {:else if current === 'ai'}
+          <LocalAiSection {ai} />
+        {:else}
+          <AboutSection {editor} {updates} />
+        {/if}
+      </div>
     </div>
-  </header>
-  {#if editor.error}
-    <p class="error" role="alert">{editor.error}</p>
-  {/if}
-  <GeneralSection {editor} />
-  <HistorySection {editor} />
-  <PrivacySection {editor} />
-  <LocalAiSection {ai} />
-  <AboutSection {editor} {updates} />
+  {/key}
+  <nav>
+    <SettingsTabs
+      value={current}
+      panelId={PANEL_ID}
+      onchange={(next) => {
+        current = next;
+      }}
+    />
+  </nav>
 </main>
 
 <style>
   main {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-6);
-    min-height: 100vh;
-    padding: var(--space-6);
+    position: relative;
+    height: 100vh;
+  }
+
+  .scroller {
+    height: 100%;
     overflow-y: auto;
   }
 
-  header {
-    position: relative;
+  .page {
     display: flex;
-    align-items: center;
+    flex-direction: column;
     gap: var(--space-4);
-    padding-bottom: var(--space-5);
+    max-width: var(--size-settings-column);
+    margin-inline: auto;
+    /* The last row can scroll clear of the floating tabs. */
+    padding: var(--space-5) var(--space-5) var(--size-tabs-clearance);
+    animation: appear var(--duration-normal) var(--ease-standard);
   }
 
-  /* The same sheen line that sits under the popup's search. */
-  header::after {
-    content: '';
+  nav {
     position: absolute;
-    inset-inline: 0;
-    bottom: 0;
-    height: var(--size-sheen-line);
-    background: var(--gradient-sheen-line);
-  }
-
-  h1 {
-    margin: 0;
-    font-size: var(--text-xl);
-    font-weight: var(--weight-semibold);
-    line-height: var(--leading-tight);
-  }
-
-  header p {
-    margin: var(--space-0-5) 0 0;
-    color: var(--color-text-muted);
+    bottom: var(--space-4);
+    left: 50%;
+    transform: translateX(-50%);
   }
 
   .error {
-    margin: 0;
-    padding: var(--space-2) var(--space-3);
-    border-radius: var(--radius-md);
+    padding: var(--space-3) var(--space-5);
+    border-radius: var(--radius-lg);
     background: var(--color-danger-soft);
     color: var(--color-danger);
+    font-weight: var(--weight-semibold);
   }
 </style>

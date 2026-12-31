@@ -47,7 +47,7 @@
   .text-preview {
     display: flex;
     flex-direction: column;
-    gap: var(--space-2);
+    gap: var(--space-3);
     height: 100%;
     min-height: 0;
   }
@@ -61,7 +61,7 @@
     height: 100%;
     margin: 0;
     overflow: auto;
-    font-family: var(--font-ui);
+    font-family: var(--font-body);
     font-size: var(--text-lg);
     line-height: var(--leading-normal);
     white-space: pre-wrap;
@@ -71,7 +71,6 @@
   }
 
   .notice {
-    margin: 0;
     color: var(--color-text-subtle);
     font-size: var(--text-sm);
   }

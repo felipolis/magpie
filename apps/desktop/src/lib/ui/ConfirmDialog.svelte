@@ -38,12 +38,16 @@
 <style>
   dialog {
     max-width: var(--size-dialog-width);
-    padding: var(--space-5);
-    border: var(--border-width) solid var(--color-border);
-    border-radius: var(--radius-lg);
+    padding: var(--space-6);
+    border: none;
+    border-radius: var(--radius-xl);
     background: var(--color-surface);
     color: var(--color-text);
-    box-shadow: var(--shadow-md);
+    box-shadow: var(--shadow-float);
+  }
+
+  dialog[open] {
+    animation: appear var(--duration-normal) var(--ease-standard);
   }
 
   dialog::backdrop {
@@ -51,13 +55,12 @@
   }
 
   h2 {
-    margin: 0 0 var(--space-2);
-    font-size: var(--text-lg);
-    font-weight: var(--weight-semibold);
+    margin-bottom: var(--space-2);
+    font-size: var(--text-xl);
   }
 
   p {
-    margin: 0 0 var(--space-5);
+    margin-bottom: var(--space-6);
     color: var(--color-text-muted);
   }
 

@@ -7,6 +7,8 @@ function fromRoot(path: string): string {
 }
 
 export default defineConfig({
+  // Keeps HTML's rule that a line break is a space, so words and keys stay apart.
+  compressHTML: true,
   vite: {
     resolve: {
       alias: {

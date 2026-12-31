@@ -3,7 +3,7 @@
 
   import Button from '$lib/ui/Button.svelte';
   import SettingRow from '$lib/ui/SettingRow.svelte';
-  import SettingsSection from '$lib/ui/SettingsSection.svelte';
+  import SettingsCard from '$lib/ui/SettingsCard.svelte';
   import Switch from '$lib/ui/Switch.svelte';
   import type { UpdateStatus } from '$features/updates/update-status.svelte';
 
@@ -26,7 +26,7 @@
   });
 </script>
 
-<SettingsSection title="About">
+<SettingsCard>
   <SettingRow
     label="Magpie"
     description="Everything you copy stays on this computer. Open source under the MIT License."
@@ -71,11 +71,15 @@
       />
     </SettingRow>
   {/if}
-</SettingsSection>
+</SettingsCard>
 
 <style>
   .version {
-    color: var(--color-text-subtle);
+    padding: var(--space-1) var(--space-3);
+    border-radius: var(--radius-full);
+    background: var(--color-accent-soft);
+    color: var(--color-accent);
     font-size: var(--text-sm);
+    font-weight: var(--weight-bold);
   }
 </style>

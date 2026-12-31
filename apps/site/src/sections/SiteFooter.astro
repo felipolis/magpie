@@ -23,10 +23,12 @@ const LINKS = [
 
 <style>
   .site-footer {
-    padding-block: var(--space-8);
-    background: var(--color-night);
-    color: var(--color-on-night-muted);
+    padding-block: var(--space-10);
+    border-radius: var(--radius-panel) var(--radius-panel) 0 0;
+    background: var(--color-plumage);
+    color: var(--color-lilac);
     font-size: var(--text-sm);
+    font-weight: var(--weight-medium);
   }
 
   .bar {
@@ -34,22 +36,22 @@ const LINKS = [
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: var(--space-4);
-    padding-top: var(--space-8);
-    border-top: var(--border-width) solid var(--color-night-line);
+    gap: var(--space-4) var(--space-8);
   }
 
   ul {
     display: flex;
+    flex-wrap: wrap;
     gap: var(--space-6);
   }
 
   a {
+    font-weight: var(--weight-bold);
     text-decoration: none;
-    transition: color var(--duration-fast) var(--ease-out);
+    transition: color var(--duration-fast) var(--ease-standard);
   }
 
   a:hover {
-    color: var(--color-on-night);
+    color: var(--color-gold);
   }
 </style>

@@ -6,7 +6,7 @@
   import SegmentedControl from '$lib/ui/SegmentedControl.svelte';
   import Select from '$lib/ui/Select.svelte';
   import SettingRow from '$lib/ui/SettingRow.svelte';
-  import SettingsSection from '$lib/ui/SettingsSection.svelte';
+  import SettingsCard from '$lib/ui/SettingsCard.svelte';
   import Switch from '$lib/ui/Switch.svelte';
 
   import type { SettingsEditor } from './settings-editor.svelte';
@@ -31,7 +31,7 @@
 
 {#if editor.view}
   {@const view = editor.view}
-  <SettingsSection title="Privacy">
+  <SettingsCard>
     <SettingRow
       label="Pause capturing"
       description="While paused, nothing you copy is saved. Also in the tray menu."
@@ -112,20 +112,18 @@
       description="Copies that password managers mark as private are never saved, whatever these settings say."
     />
     <SettingRow label="Encryption" description={view.historyEncrypted ? ENCRYPTED : UNENCRYPTED} />
-  </SettingsSection>
+  </SettingsCard>
 {/if}
 
 <style>
   .empty {
-    margin: 0;
     color: var(--color-text-subtle);
-    font-size: var(--text-sm);
   }
 
   .apps {
     display: flex;
     flex-direction: column;
-    gap: var(--space-1);
+    gap: var(--space-1-5);
     margin: 0;
     padding: 0;
     list-style: none;
@@ -135,14 +133,14 @@
     display: flex;
     align-items: center;
     gap: var(--space-2);
-    padding-left: var(--space-3);
+    padding: var(--space-1) var(--space-1) var(--space-1) var(--space-4);
     border-radius: var(--radius-md);
-    background: var(--color-surface-sunken);
+    background: var(--color-canvas);
   }
 
   .name {
     flex: none;
-    font-weight: var(--weight-medium);
+    font-weight: var(--weight-bold);
   }
 
   .identity {

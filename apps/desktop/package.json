@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@lucide/svelte": "^1.80.0",
+    "@magpie/design": "workspace:*",
     "@magpie/sprite": "workspace:*",
     "@tauri-apps/api": "^2.12.5",
     "highlight.js": "^11.12.0",

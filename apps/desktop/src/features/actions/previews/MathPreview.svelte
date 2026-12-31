@@ -34,8 +34,9 @@
   }
 
   .result {
-    font-size: var(--text-2xl);
-    font-weight: var(--weight-bold);
+    font-family: var(--font-display);
+    font-size: var(--text-3xl);
+    line-height: var(--leading-display);
   }
 
   .invalid {

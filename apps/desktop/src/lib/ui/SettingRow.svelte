@@ -5,7 +5,7 @@
     label: string;
     description?: string;
     /** Content under the label row, spanning the full width. */
-    below?: Snippet;
+    below?: Snippet | undefined;
     children?: Snippet;
   }
 
@@ -34,7 +34,7 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-3);
-    padding: var(--space-3) var(--space-4);
+    padding: var(--space-4) var(--space-5);
   }
 
   .main {
@@ -52,13 +52,13 @@
   }
 
   .label {
-    font-weight: var(--weight-medium);
+    font-size: var(--text-lg);
+    font-weight: var(--weight-bold);
   }
 
   .description {
     color: var(--color-text-muted);
-    font-size: var(--text-sm);
-    line-height: var(--leading-tight);
+    line-height: var(--leading-normal);
   }
 
   .control {

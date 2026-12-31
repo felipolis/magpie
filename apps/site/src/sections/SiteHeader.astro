@@ -8,7 +8,7 @@ import Icon from '../components/Icon.astro';
 import { NAME, REPOSITORY_URL } from '../site';
 
 /** Matches --size-brand-mark, so the generated image is sharp at that size. */
-const BRAND_MARK_WIDTH = 36;
+const BRAND_MARK_WIDTH = 40;
 
 const LINKS = [
   { href: '#try', label: 'Try it' },
@@ -30,7 +30,7 @@ const LINKS = [
         </li>
       ))}
     </ul>
-    <a class="github" href={REPOSITORY_URL}>
+    <a class="button github" href={REPOSITORY_URL}>
       <Icon icon={faGithub} />
       <span>GitHub</span>
     </a>
@@ -38,13 +38,12 @@ const LINKS = [
 </header>
 
 <style>
+  /* Floats over the page, as the tabs do in the app's settings. */
   .site-header {
     position: sticky;
-    top: 0;
+    top: var(--space-3);
     z-index: 10;
-    border-bottom: var(--border-width) solid transparent;
-    background: color-mix(in srgb, var(--color-cream) 78%, transparent);
-    backdrop-filter: var(--blur-glass);
+    height: 0;
   }
 
   .bar {
@@ -52,6 +51,10 @@ const LINKS = [
     align-items: center;
     gap: var(--space-8);
     height: var(--size-header);
+    padding-inline: var(--space-3) var(--space-2);
+    border-radius: var(--radius-xl);
+    background: var(--color-surface);
+    box-shadow: var(--shadow-float);
   }
 
   .brand {
@@ -60,48 +63,44 @@ const LINKS = [
     gap: var(--space-3);
     font-family: var(--font-display);
     font-size: var(--text-xl);
-    font-variation-settings: var(--display-variation);
-    font-weight: var(--weight-semibold);
-    letter-spacing: var(--tracking-display);
     text-decoration: none;
   }
 
   .brand img {
     width: var(--size-brand-mark);
     height: var(--size-brand-mark);
-    border-radius: var(--radius-sm);
   }
 
   .links {
     display: flex;
-    gap: var(--space-6);
+    gap: var(--space-1);
     margin-left: auto;
   }
 
-  .links a,
-  .github {
-    color: var(--color-ink-soft);
-    font-size: var(--text-sm);
-    font-weight: var(--weight-medium);
-    text-decoration: none;
-    transition: color var(--duration-fast) var(--ease-out);
-  }
-
-  .links a:hover,
-  .github:hover {
-    color: var(--color-ink);
-  }
-
-  .github {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-2);
+  .links a {
     padding: var(--space-2) var(--space-4);
-    border: var(--border-width) solid var(--color-line-strong);
     border-radius: var(--radius-full);
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
+    font-weight: var(--weight-bold);
+    text-decoration: none;
+    transition:
+      background-color var(--duration-fast) var(--ease-standard),
+      color var(--duration-fast) var(--ease-standard);
   }
 
-  @media (width < 40rem) {
+  .links a:hover {
+    background: var(--color-accent-soft);
+    color: var(--color-accent);
+  }
+
+  .github {
+    min-height: 0;
+    padding-inline: var(--space-4);
+    font-size: var(--text-sm);
+  }
+
+  @media (width < 48rem) {
     .links {
       display: none;
     }

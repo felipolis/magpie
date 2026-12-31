@@ -7,11 +7,11 @@
 import { faStar } from '@fortawesome/free-solid-svg-icons';
 import { Image } from 'astro:assets';
 
-import blink from '$brand/magpie/blink.png';
-import idle from '$brand/magpie/idle.png';
-import peck from '$brand/magpie/peck.png';
-import tilt from '$brand/magpie/tilt.png';
-import wings from '$brand/magpie/wings.png';
+import blink from '$brand/magpie/blink.webp';
+import idle from '$brand/magpie/idle.webp';
+import peck from '$brand/magpie/peck.webp';
+import tilt from '$brand/magpie/tilt.webp';
+import wings from '$brand/magpie/wings.webp';
 
 import Icon from './Icon.astro';
 
@@ -122,7 +122,7 @@ const PIXEL_DENSITIES = [1, 2];
     display: grid;
     width: 11%;
     aspect-ratio: 1;
-    color: var(--sheen-teal);
+    color: var(--color-gold);
     opacity: 0;
   }
 
@@ -132,7 +132,7 @@ const PIXEL_DENSITIES = [1, 2];
   }
 
   :global(.sparkling) > .sparkle {
-    animation: sparkle var(--duration-sparkle) var(--ease-out);
+    animation: sparkle var(--duration-sparkle) var(--ease-standard);
   }
 
   @keyframes breathe {

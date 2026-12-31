@@ -2,10 +2,13 @@
   import type { ClipId, ClipSummary, PickAction } from '$lib/ipc/types';
 
   import ClipRow from './ClipRow.svelte';
+  import ClipListSkeleton from './ClipListSkeleton.svelte';
 
   interface Props {
     id: string;
     clips: ClipSummary[];
+    /** Whether the first clips are still being read. */
+    loading: boolean;
     selectedId: ClipId | null;
     now: number;
     primaryAction: PickAction;
@@ -19,6 +22,7 @@
   let {
     id,
     clips,
+    loading,
     selectedId,
     now,
     primaryAction,
@@ -31,6 +35,8 @@
 
   /** How close to the bottom, in rows, the next page starts loading. */
   const PRELOAD_ROWS = 5;
+  /** Enough placeholders to fill the list while it loads. */
+  const PLACEHOLDERS = 6;
 
   let list: HTMLDivElement | undefined = $state();
 
@@ -57,6 +63,7 @@
   class="list"
   role="listbox"
   aria-label="Clipboard history"
+  aria-busy={loading}
   bind:this={list}
   onscroll={handleScroll}
 >
@@ -78,6 +85,9 @@
       }}
     />
   {/each}
+  {#if loading}
+    <ClipListSkeleton rows={PLACEHOLDERS} />
+  {/if}
 </div>
 
 <style>
@@ -85,11 +95,11 @@
     display: flex;
     flex: 1;
     flex-direction: column;
-    gap: var(--space-2);
+    gap: var(--space-1);
     min-height: 0;
-    /* Room for the selected row's glow, and space below the last row. */
-    margin-inline: calc(-1 * var(--space-1));
-    padding: var(--space-1) var(--space-1) var(--space-4);
+    /* The rows reach the panel's edge, where the scrollbar sits. */
+    margin-inline: calc(-1 * var(--space-2));
+    padding: 0 var(--space-2) var(--space-3);
     overflow-y: auto;
   }
 </style>

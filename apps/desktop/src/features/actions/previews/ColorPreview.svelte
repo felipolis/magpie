@@ -31,6 +31,6 @@
     height: var(--size-color-swatch);
     border-radius: var(--radius-lg);
     background: linear-gradient(var(--swatch), var(--swatch)), var(--color-checker);
-    box-shadow: inset 0 0 0 var(--border-width) var(--color-border);
+    box-shadow: inset 0 0 0 var(--border-width) var(--color-line);
   }
 </style>

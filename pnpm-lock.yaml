@@ -232,6 +232,9 @@ importers:
       '@lucide/svelte':
         specifier: ^1.80.0
         version: 1.81.0(svelte@5.59.2(@typescript-eslint/types@8.74.0))
+      '@magpie/design':
+        specifier: workspace:*
+        version: link:../../packages/magpie-design
       '@magpie/sprite':
         specifier: workspace:*
         version: link:../../packages/magpie-sprite
@@ -287,15 +290,6 @@ importers:
 
   apps/site:
     dependencies:
-      '@fontsource-variable/fraunces':
-        specifier: ^5.3.0
-        version: 5.3.0
-      '@fontsource-variable/instrument-sans':
-        specifier: ^5.3.0
-        version: 5.3.0
-      '@fontsource-variable/jetbrains-mono':
-        specifier: ^5.3.0
-        version: 5.3.0
       '@fortawesome/fontawesome-common-types':
         specifier: ^7.3.1
         version: 7.3.1
@@ -305,6 +299,9 @@ importers:
       '@fortawesome/free-solid-svg-icons':
         specifier: ^7.3.1
         version: 7.3.1
+      '@magpie/design':
+        specifier: workspace:*
+        version: link:../../packages/magpie-design
       '@magpie/releases':
         specifier: workspace:*
         version: link:../../packages/magpie-releases
@@ -327,6 +324,18 @@ importers:
       wrangler:
         specifier: ^4.169.0
         version: 4.169.0(@types/node@26.6.11)(vitest@5.1.2(@types/node@26.6.11)(jsdom@31.0.1)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)))
+
+  packages/magpie-design:
+    dependencies:
+      '@fontsource-variable/figtree':
+        specifier: ^6.0.0
+        version: 6.0.0
+      '@fontsource-variable/jetbrains-mono':
+        specifier: ^6.0.1
+        version: 6.0.1
+      '@fontsource/titan-one':
+        specifier: ^6.0.0
+        version: 6.0.0
 
   packages/magpie-releases:
     devDependencies:
@@ -878,14 +887,14 @@ packages:
       '@noble/hashes':
         optional: true
 
-  '@fontsource-variable/fraunces@5.3.0':
-    resolution: {integrity: sha512-9BYGySn4AHEJdgp9Z28tQ3X+laJMEOITXkQarZXeloWQZDq5oOvXJ3kDA8c7MGIfpogIaZfjrQBqmda8POOCKA==}
+  '@fontsource-variable/figtree@6.0.0':
+    resolution: {integrity: sha512-fJjZUuNjKa3b/zyJzZC6+47M28sVtfJbaQjHziDSazPwhd+YpV9M967ygkPwVSvm6KHoZWBLG1aOruprrYh2Iw==}
 
-  '@fontsource-variable/instrument-sans@5.3.0':
-    resolution: {integrity: sha512-u4gKbDBTNFGkg997tfQn3eHOhHuquWUFTRT/rwzuKtrxX5P2ekfs2x+LgBPP4P32+cC+vUwF1Cr+IdRoPQbrGw==}
+  '@fontsource-variable/jetbrains-mono@6.0.1':
+    resolution: {integrity: sha512-pEUszzkFWBr/FrxImOcZTdfCiTFD1iZZzgQUfz78UpTJdCBpvJvixxseHjzBzlwPRW31JtKlJ8xT7jCurnUqOg==}
 
-  '@fontsource-variable/jetbrains-mono@5.3.0':
-    resolution: {integrity: sha512-F32xpS2NsGYoQi2ADSkKTgpJj7ozajsGgDJ8woTnqjmIB+dxDIqImjl4pXZVEExu8UFZ2ndhmX18EBS/hdz3Lw==}
+  '@fontsource/titan-one@6.0.0':
+    resolution: {integrity: sha512-tzoF1DjHuu8H+Gt4SNEk7HlYPjfqxv63Ot+dj6lTebNhmKILOZipOw8mKjEasnC+3eMlG7DuN7aD7ghREOExaw==}
 
   '@fortawesome/fontawesome-common-types@7.3.1':
     resolution: {integrity: sha512-k0C0sdHmZtAo6dRDtd1Z/qcpyHbL0CKsjV8seMY/21xGhY5Wsv0XRmiI/xEEH4y2c9b1+jvgNs/3EqhV27yUEA==}
@@ -3956,11 +3965,11 @@ snapshots:
 
   '@exodus/bytes@1.16.0': {}
 
-  '@fontsource-variable/fraunces@5.3.0': {}
+  '@fontsource-variable/figtree@6.0.0': {}
 
-  '@fontsource-variable/instrument-sans@5.3.0': {}
+  '@fontsource-variable/jetbrains-mono@6.0.1': {}
 
-  '@fontsource-variable/jetbrains-mono@5.3.0': {}
+  '@fontsource/titan-one@6.0.0': {}
 
   '@fortawesome/fontawesome-common-types@7.3.1': {}
 

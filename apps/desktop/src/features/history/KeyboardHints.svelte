@@ -49,6 +49,7 @@
   .hints {
     display: flex;
     flex-wrap: wrap;
+    justify-content: center;
     gap: var(--space-1) var(--space-5);
     margin: 0;
     padding: 0;
@@ -59,8 +60,9 @@
     display: flex;
     align-items: center;
     gap: var(--space-1);
-    color: var(--color-text-subtle);
+    color: var(--color-text-muted);
     font-size: var(--text-xs);
+    font-weight: var(--weight-semibold);
   }
 
   span {

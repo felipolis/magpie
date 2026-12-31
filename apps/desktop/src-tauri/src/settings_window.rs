@@ -6,11 +6,11 @@ const LABEL: &str = "settings";
 /// The page Vite builds for this window.
 const PAGE: &str = "settings.html";
 const TITLE: &str = "Magpie Settings";
-/// Logical size: wide enough for two-column rows, tall enough for a section.
-const WIDTH: f64 = 640.0;
-const HEIGHT: f64 = 600.0;
-const MIN_WIDTH: f64 = 520.0;
-const MIN_HEIGHT: f64 = 420.0;
+/// Logical size: wide enough for two-column rows, tall enough for most pages.
+const WIDTH: f64 = 760.0;
+const HEIGHT: f64 = 760.0;
+const MIN_WIDTH: f64 = 620.0;
+const MIN_HEIGHT: f64 = 480.0;
 
 pub(crate) fn open(app: &AppHandle) -> tauri::Result<()> {
     if let Some(window) = app.get_webview_window(LABEL) {

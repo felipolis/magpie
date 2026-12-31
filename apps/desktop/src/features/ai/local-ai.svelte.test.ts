@@ -14,7 +14,6 @@ function status(phase: AiPhase, usedBytes = 0): AiStatus {
     installed: usedBytes > 0,
     usedBytes,
     removalPending: false,
-    gpu: true,
     ready: { imageText: ready, meaning: ready, assistant: ready },
     problem: null,
   };
@@ -28,7 +27,6 @@ function fakeApi(initial: AiStatus) {
   const api = {
     getAiStatus: vi.fn(() => Promise.resolve(initial)),
     setAiEnabled: vi.fn((enabled: boolean) => Promise.resolve(enabled ? READY : OFF)),
-    setAiGpu: vi.fn((enabled: boolean) => Promise.resolve({ ...READY, gpu: enabled })),
     deleteAiFiles: vi.fn(() => Promise.resolve(OFF)),
     onAiStatusChanged: vi.fn((handler: (next: AiStatus) => void) => {
       announce = handler;
@@ -44,11 +42,10 @@ describe('LocalAi', () => {
     const api = fakeApi(OFF);
     const ai = new LocalAi(api);
     await ai.watch();
-    expect(ai.on).toBe(false);
+    expect(ai.ready('meaning')).toBe(false);
 
     api.announce(READY);
 
-    expect(ai.on).toBe(true);
     expect(ai.ready('meaning')).toBe(true);
   });
 
@@ -65,35 +62,25 @@ describe('LocalAi', () => {
     expect(ai.ready('meaning')).toBe(true);
   });
 
-  it('turns on and off as one', async () => {
+  it('starts, and stops when the download is cancelled', async () => {
     const api = fakeApi(OFF);
     const ai = new LocalAi(api);
 
-    await ai.setEnabled(true);
+    await ai.start();
     expect(api.setAiEnabled).toHaveBeenCalledWith(true);
     expect(ai.ready('assistant')).toBe(true);
 
-    await ai.setEnabled(false);
-    expect(ai.on).toBe(false);
+    await ai.cancel();
+    expect(api.setAiEnabled).toHaveBeenLastCalledWith(false);
+    expect(ai.status?.phase).toBe('off');
   });
 
-  it('lets its assistant use the graphics card or not', async () => {
+  it('is removed with its files', async () => {
     const api = fakeApi(READY);
     const ai = new LocalAi(api);
     await ai.watch();
 
-    await ai.setGpu(false);
-
-    expect(api.setAiGpu).toHaveBeenCalledWith(false);
-    expect(ai.status?.gpu).toBe(false);
-  });
-
-  it('deletes its files', async () => {
-    const api = fakeApi(READY);
-    const ai = new LocalAi(api);
-    await ai.watch();
-
-    await ai.deleteFiles();
+    await ai.remove();
 
     expect(api.deleteAiFiles).toHaveBeenCalled();
     expect(ai.status?.usedBytes).toBe(0);
@@ -104,7 +91,7 @@ describe('LocalAi', () => {
     api.setAiEnabled.mockRejectedValueOnce(new Error('disk full'));
     const ai = new LocalAi(api);
 
-    await ai.setEnabled(true);
+    await ai.start();
 
     expect(ai.error).toBe('disk full');
   });

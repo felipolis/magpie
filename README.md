@@ -25,7 +25,7 @@
 
 Magpie keeps everything you copy (text, links, images and files) so you can find it again and paste it anywhere. It lives in the tray, opens with a shortcut, and never sends anything anywhere: your history is an encrypted file on your computer.
 
-Turn on its artificial intelligence and it also finds screenshots by the words in them and clips by what they mean, and rewrites or translates text before you paste it, all running on your computer too.
+Download its artificial intelligence and it also finds screenshots by the words in them and clips by what they mean, and rewrites or translates text before you paste it, all running on your computer too.
 
 ## Features
 
@@ -38,7 +38,7 @@ Turn on its artificial intelligence and it also finds screenshots by the words i
 - **Paste in one keystroke:** <kbd>Enter</kbd> pastes the clip straight into the app you were using, <kbd>Ctrl</kbd> + <kbd>Enter</kbd> (<kbd>⌘</kbd> + <kbd>Enter</kbd> on macOS) only copies it, and <kbd>Shift</kbd> drops the formatting. You can swap the two actions in the settings. The latest clips are also in the tray menu.
 - **A magpie on your screen:** an optional bird that floats above your windows, blinks and tilts its head, and pecks whenever you copy something. Click it to open your history without leaving the app you are typing in; drag it anywhere, right-click it for its menu, or hide it from the tray.
 - **Pins and retention:** pinned clips are kept forever; the rest are limited by count and age.
-- **Artificial intelligence, on your computer:** one switch finds screenshots by the words in them and clips by what they mean, across more than 100 languages, and adds an assistant that rewrites, shortens, summarizes and translates text before you paste it. Optional, and nothing leaves your computer ([more](#artificial-intelligence)).
+- **Artificial intelligence, on your computer:** one download finds screenshots by the words in them and clips by what they mean, across more than 100 languages, and adds an assistant that rewrites, shortens, summarizes and translates text before you paste it. Optional, and nothing leaves your computer ([more](#artificial-intelligence)).
 - **Updates itself:** Magpie looks for a newer signed release a few times a day and installs it when you say.
 - **Private by design:** your history is encrypted on disk, with its key in your system's credential store; copies that password managers mark as private are never saved, applications can be ignored, and capturing can be paused.
 
@@ -96,9 +96,9 @@ Your history stays in one file, `history.sqlite3`, in Magpie's data folder:
 
 ## Artificial intelligence
 
-Turn on **Artificial intelligence** in the settings and Magpie can:
+Open **Settings › Local AI**, press **Download**, and Magpie can:
 
-- **Find screenshots by the words in them:** it reads the text in every image you copy, in any script: a fast reader handles the Latin alphabet, and the assistant transcribes the rest (Cyrillic, Chinese, Japanese, Korean, Arabic, Devanagari...).
+- **Find screenshots by the words in them:** it reads the text in every image you copy, in any script: a fast reader handles the Latin alphabet, Chinese and Japanese, and the assistant transcribes the rest (Cyrillic, Korean, Arabic, Devanagari...).
 - **Find clips by what they mean:** search in your own language and find related clips written in any other, images included, in one list with the literal matches. Your search is also translated to English, so it finds what is written in English word for word. The models understand more than 100 languages, the most widely spoken ones best.
 - **Rewrite before you paste:** in Edit before pasting, fix the writing, make a text more formal, friendlier or shorter, summarize it, or translate it to English, Portuguese or Spanish.
 - **Describe images:** each image gets a short description in English, so searching finds it by what it shows, in any language.
@@ -110,16 +110,16 @@ Turn on **Artificial intelligence** in the settings and Magpie can:
 
 <p align="center">
   <img src="docs/media/search-images.png" alt="A search finding a screenshot by a word in it, with the image's description." width="49%">
-  <img src="docs/media/settings-ai.png" alt="The artificial intelligence settings: one switch, the graphics card, and the space its files take, below the history's encryption." width="49%">
+  <img src="docs/media/settings-ai.png" alt="The artificial intelligence settings: ready to use, with the space it takes and a button to remove it." width="49%">
 </p>
 
-It all runs on your computer; nothing is sent anywhere, and secrets are never indexed. The assistant runs on the graphics card when there is one (Vulkan on Windows and Linux, Metal on a Mac), several times faster, and on the processor otherwise; **Use the graphics card** in the settings turns that off. Turning it on downloads about 3 to 5 GB once, verified against a pinned checksum; the larger assistant model is used on computers with 16 GB of memory or more. While it is on, the assistant uses about 3 to 6 GB of memory. Turning it off keeps the files, so it comes back at once; **Space on this computer** in the settings deletes them.
+It all runs on your computer; nothing is sent anywhere, and secrets are never indexed. The assistant runs on the graphics card when there is one (Vulkan on Windows and Linux, Metal on a Mac), several times faster, and Magpie moves it to the processor by itself where there is none or it fails. The download is about 3 to 5 GB, once, verified against a pinned checksum; the larger assistant model is used on computers with 16 GB of memory or more, and it uses about 3 to 6 GB of memory. **Remove** deletes it all and frees the space.
 
 It is made of open models and runtimes, each downloaded from its official source:
 
 | Part | What it does | License |
 | --- | --- | --- |
-| [PP-OCRv5](https://huggingface.co/PaddlePaddle/latin_PP-OCRv5_mobile_rec_onnx) (Latin) | Finds the text in images and reads the Latin alphabet | Apache 2.0 |
+| [PP-OCRv6](https://huggingface.co/PaddlePaddle/PP-OCRv6_small_rec_onnx) (small) | Finds the text in images and reads the Latin alphabet, Chinese and Japanese | Apache 2.0 |
 | [EmbeddingGemma 2](https://huggingface.co/onnx-community/embeddinggemma-2-ONNX) | Search by meaning, for texts and images | Apache 2.0 |
 | [Gemma 4](https://huggingface.co/ggml-org/gemma-4-E4B-it-GGUF) (E4B, or E2B with less memory) | The assistant, image descriptions, text in other scripts and search translation | Apache 2.0 |
 | [ONNX Runtime](https://onnxruntime.ai) and [llama.cpp](https://github.com/ggml-org/llama.cpp) | Run the models | MIT |
@@ -192,7 +192,7 @@ The pictures in `docs/media`, used here and on the website, come from a demo his
 powershell -ExecutionPolicy Bypass -File tools/media/capture-screenshots.ps1
 ```
 
-It builds Magpie under its own identifier, so a real history is never touched, fills it from `tools/media/demo-history.json` and captures each window by itself. The artificial intelligence shots need its models in `%LOCALAPPDATA%\app.magpie.demo\models`; turn it on once in a demo run to download them. Retake the pictures whenever the app's look changes noticeably.
+It builds Magpie under its own identifier, so a real history is never touched, fills it from `tools/media/demo-history.json` and captures each window by itself. The artificial intelligence shots need its models in `%LOCALAPPDATA%\app.magpie.demo\models`; download them once from its settings in a demo run. Retake the pictures whenever the app's look changes noticeably.
 
 ## Project structure
 
@@ -201,7 +201,7 @@ apps/
   desktop/              The app: a Tauri shell with a Svelte 5 interface
     src/
       app/              One entry per window: popup, settings and the widget
-      features/         history, preview, actions, compose, ai, updates, settings and widget
+      features/         history, preview, actions, compose, ai, updates, settings and mascot
       lib/              IPC bindings, formatting, theme and the base UI components
       styles/           Design tokens and base styles
     src-tauri/          Windows, tray, shortcut, image protocol, local AI, updates and commands
@@ -214,9 +214,10 @@ crates/
   magpie-clipboard/     The system clipboard on Windows, macOS and Linux
   magpie-paste/         Pasting into the app the user was in
 packages/
+  magpie-design/        The design system: colors, type, shapes and motion, shared by the app and the website
   magpie-sprite/        What the animated magpie is doing, shared by the widget and the website
   magpie-releases/      What each release file is and who it is for, shared by the website and the release notes
-brand/                  The artwork: app icon, the magpie's poses and the illustrations
+brand/                  The artwork: app icon, the magpie's poses and its scenes
 docs/media/             Screenshots for this README and the website
 tools/media/            The demo history and the script that takes the screenshots
 tools/release/          The script that writes the download guide into each release

@@ -3,7 +3,7 @@
   import { primaryModifierLabel } from '$lib/platform';
   import SegmentedControl from '$lib/ui/SegmentedControl.svelte';
   import SettingRow from '$lib/ui/SettingRow.svelte';
-  import SettingsSection from '$lib/ui/SettingsSection.svelte';
+  import SettingsCard from '$lib/ui/SettingsCard.svelte';
   import Switch from '$lib/ui/Switch.svelte';
 
   import type { SettingsEditor } from './settings-editor.svelte';
@@ -25,7 +25,7 @@
 
 {#if editor.view}
   {@const view = editor.view}
-  <SettingsSection title="General">
+  <SettingsCard>
     <SettingRow
       label="Open Magpie"
       description={view.shortcutRegistered
@@ -85,5 +85,5 @@
         }}
       />
     </SettingRow>
-  </SettingsSection>
+  </SettingsCard>
 {/if}

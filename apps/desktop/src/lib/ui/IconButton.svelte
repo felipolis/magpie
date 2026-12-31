@@ -8,14 +8,22 @@
     /** Marks a toggle that is on. */
     active?: boolean;
     tone?: 'neutral' | 'danger';
+    size?: 'small' | 'medium';
     children: Snippet;
   }
 
-  let { label, active = false, tone = 'neutral', children, ...rest }: Props = $props();
+  let {
+    label,
+    active = false,
+    tone = 'neutral',
+    size = 'medium',
+    children,
+    ...rest
+  }: Props = $props();
 </script>
 
 <button
-  class="icon-button {tone}"
+  class="icon-button {tone} {size}"
   class:active
   type="button"
   aria-label={label}
@@ -28,7 +36,9 @@
 <style>
   .icon-button {
     --icon-size: var(--size-icon);
+
     display: inline-grid;
+    flex: none;
     place-items: center;
     width: var(--size-control);
     height: var(--size-control);
@@ -39,7 +49,13 @@
     color: var(--color-text-muted);
     transition:
       background-color var(--duration-fast) var(--ease-standard),
-      color var(--duration-fast) var(--ease-standard);
+      color var(--duration-fast) var(--ease-standard),
+      transform var(--duration-normal) var(--ease-spring);
+  }
+
+  .small {
+    width: var(--size-control-sm);
+    height: var(--size-control-sm);
   }
 
   .icon-button:hover:not(:disabled) {
@@ -49,14 +65,13 @@
 
   .icon-button:active:not(:disabled) {
     background: var(--color-pressed);
+    transform: scale(0.9);
   }
 
-  .active {
-    color: var(--color-accent);
-  }
-
+  .active,
   .active:hover:not(:disabled) {
-    color: var(--color-accent-hover);
+    background: var(--color-rose);
+    color: var(--color-on-rose);
   }
 
   .danger:hover:not(:disabled) {

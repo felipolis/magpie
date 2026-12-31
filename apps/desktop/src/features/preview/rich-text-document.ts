@@ -24,7 +24,7 @@ export const DOCUMENT_TOKENS: Record<keyof DocumentStyle, string> = {
   background: '--color-document-background',
   text: '--color-document-text',
   rule: '--color-document-rule',
-  font: '--font-ui',
+  font: '--font-body',
   fontSize: '--text-md',
   lineHeight: '--leading-normal',
   padding: '--space-3',

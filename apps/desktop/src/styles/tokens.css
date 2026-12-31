@@ -1,230 +1,151 @@
 /*
-  Magpie design tokens.
+  What the app adds to the shared design system: the sizes of its windows'
+  parts, its dark theme and the colors of its previews.
 
-  A magpie is black and white with an iridescent blue-green sheen on its
-  wings. The interface follows it: neutral paper and ink, and a single
-  accent, the blue of that sheen, used for selection, focus and pins.
-
-  Components read only these variables; no color, size or duration is
-  written anywhere else.
+  Components read only these variables and the shared ones; no color, size
+  or duration is written anywhere else.
 */
 
 :root {
-  /* Typography */
-  --font-ui:
-    'Segoe UI Variable Text', 'Segoe UI', -apple-system, BlinkMacSystemFont, 'SF Pro Text',
-    system-ui, Ubuntu, Cantarell, 'Noto Sans', sans-serif;
-  --font-mono: 'Cascadia Code', 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace;
-
+  /* Typography, sized for a desktop window */
   --text-xs: 0.75rem; /* 12px: keyboard hints, badges */
   --text-sm: 0.8125rem; /* 13px: secondary lines */
   --text-md: 0.875rem; /* 14px: body */
-  --text-lg: 1rem; /* 16px: search, preview text, panel titles */
-  --text-xl: 1.25rem; /* 20px: window titles */
-  --text-2xl: 1.5rem; /* 24px: the app name */
+  --text-lg: 1rem; /* 16px: search, preview text */
+  --text-xl: 1.25rem; /* 20px: panel titles */
+  --text-2xl: 1.5rem; /* 24px: a link's address */
+  --text-3xl: 2rem; /* 32px: window titles, results */
 
-  --weight-medium: 500;
-  --weight-semibold: 600;
-  --weight-bold: 700;
-
-  --leading-tight: 1.25;
+  --leading-display: 1.1;
   --leading-normal: 1.5;
 
-  /* Spacing, on a 4px grid */
-  --space-0-5: 0.125rem;
-  --space-1: 0.25rem;
-  --space-1-5: 0.375rem;
-  --space-2: 0.5rem;
-  --space-3: 0.75rem;
-  --space-4: 1rem;
-  --space-5: 1.25rem;
-  --space-6: 1.5rem;
-  --space-8: 2rem;
-
-  /* Shape */
-  --radius-sm: 0.375rem;
-  --radius-md: 0.5rem;
-  --radius-lg: 0.75rem;
-  --radius-xl: 1rem;
-  --radius-full: 999px;
-  --border-width: 1px;
-  --focus-ring-width: 2px;
-  --opacity-disabled: 0.45;
-  --press-offset: 1px;
-
   /* Sizes */
-  --size-control-sm: 2rem;
-  --size-control: 2.5rem;
+  --size-control-sm: 2.125rem;
+  --size-control: 2.625rem;
+  --hairline: 1px;
+  --size-icon-xs: 0.8125rem;
   --size-icon-sm: 1rem;
   --size-icon: 1.125rem;
+  --size-icon-md: 1.375rem;
   --size-icon-lg: 1.5rem;
-  --size-clip-visual: 2.75rem;
+  --size-clip-visual: 3rem;
   --size-source-icon: 1.125rem;
-  --size-switch-width: 2.5rem;
-  --size-switch-height: 1.5rem;
+  --size-switch-width: 3rem;
+  --size-switch-height: 1.75rem;
   /* The list and preview panels share the width in these proportions. */
   --share-list: 9fr;
   --share-preview: 11fr;
-  --size-empty-message: 22rem;
-  --size-settings-label: 20rem;
+  --size-empty-message: 20rem;
+  --size-settings-label: 24rem;
   --size-dialog-width: 26rem;
-  --size-search: 2.75rem;
-  --size-brand-mark: 2.5rem;
-  --size-brand-mark-lg: 3.5rem;
-  --size-illustration: 12rem;
+  --size-search: 3.125rem;
+  --size-masthead: 6.25rem;
+  --size-sky: 11rem;
+  --size-scene: 11rem;
+  --size-settings-scene: 10.5rem;
+  --size-settings-hero: 9.5rem;
+  --size-settings-column: 46rem;
+  --size-tabs-clearance: 7rem;
+  --size-tab: 5.25rem;
+  --size-options-height: 16rem;
   /* Labels beside values in previews: a colour's notations, a date's formats. */
   --size-value-label: 6rem;
-  --size-color-swatch: 6rem;
-  --size-sheen-line: 2px;
-  --size-selection-bar: 3px;
-  --size-progress: 0.375rem;
-  --icon-stroke: 1.75;
+  --size-color-swatch: 7rem;
+  --size-progress: 0.75rem;
 
-  /* Motion */
-  --duration-fast: 120ms;
-  --duration-normal: 180ms;
-  /* One turn of a spinner. */
+  /* One turn of a spinner, and one pulse of a placeholder. */
   --duration-spin: 900ms;
-  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --duration-pulse: 1.4s;
   /* How far content travels as it appears. */
-  --motion-rise: 0.25rem;
+  --motion-rise: 0.375rem;
 
-  /* The magpie on the screen */
-  --size-widget-bird: 6.75rem;
-  --size-widget-sparkle: 1.5rem;
-  /* A faint light rim keeps the black bird visible on dark wallpapers. */
-  --widget-halo: drop-shadow(0 0 0.09375rem rgb(255 255 255 / 55%));
-  --widget-shadow: drop-shadow(0 0.25rem 0.375rem rgb(0 0 0 / 35%));
-  --widget-breathe-duration: 3.6s;
-  --widget-breathe-scale: 1.03;
-  --widget-hop-duration: 420ms;
-  --widget-hop-height: 0.5rem;
-  --widget-flutter-duration: 120ms;
-  --widget-flutter-lift: 0.1875rem;
-  --widget-peck-duration: 220ms;
-  --widget-peck-dip: 0.25rem;
-  --widget-peck-tilt: 4deg;
-  --widget-sparkle-duration: 800ms;
-  --widget-sparkle-rise: 0.75rem;
+  /* The magpie, on the screen and perched in the popup */
+  --size-widget-bird: 7.75rem;
+  --size-perched-bird: 6.5rem;
+  --size-sparkle: 1.5rem;
+  /* A faint light rim keeps the black bird visible on dark backgrounds. */
+  --bird-halo: drop-shadow(0 0 0.09375rem rgb(255 255 255 / 70%));
+  --bird-shadow: drop-shadow(0 0.25rem 0.375rem rgb(20 19 31 / 30%));
+  --bird-breathe-duration: 3.6s;
+  --bird-breathe-scale: 1.03;
+  --bird-hop-duration: 420ms;
+  --bird-hop-height: 0.375rem;
+  --bird-flutter-duration: 120ms;
+  --bird-flutter-lift: 0.1875rem;
+  --bird-peck-duration: 220ms;
+  --bird-peck-dip: 0.25rem;
+  --bird-peck-tilt: 4deg;
+  --bird-sparkle-duration: 800ms;
+  --bird-sparkle-rise: 0.75rem;
 
-  /*
-    The iridescent sheen of the magpie's wings: the brand's signature, kept
-    to a few places (the line under the header, the selection marker).
-  */
-  --sheen-teal: #1fa39a;
-  --sheen-blue: #3d6fd8;
-  --sheen-violet: #6a55c9;
-  --gradient-sheen: linear-gradient(
-    135deg,
-    var(--sheen-teal) 0%,
-    var(--sheen-blue) 50%,
-    var(--sheen-violet) 100%
-  );
-  --gradient-sheen-line: linear-gradient(
-    90deg,
-    transparent 0%,
-    var(--sheen-teal) 20%,
-    var(--sheen-blue) 50%,
-    var(--sheen-violet) 80%,
-    transparent 100%
-  );
-
-  /* Light palette */
-  color-scheme: light;
-  --color-canvas: #f7f5f0;
-  --color-surface: #ffffff;
-  --color-surface-sunken: #f0ede6;
-  --color-hover: rgb(21 25 31 / 5%);
-  --color-pressed: rgb(21 25 31 / 9%);
-  --color-border: #e4dfd5;
-  --color-border-strong: #cfc8ba;
-  --color-text: #15191f;
-  --color-text-muted: #5b616c;
-  --color-text-subtle: #8a8f99;
-  --color-accent: #2f66d0;
-  --color-accent-hover: #2557b8;
-  --color-accent-soft: rgb(47 102 208 / 12%);
-  --color-accent-text: #ffffff;
-  --color-danger: #c2412d;
-  --color-danger-soft: rgb(194 65 45 / 10%);
-  --color-warning-soft: rgb(196 140 30 / 14%);
-  --color-focus-ring: rgb(47 102 208 / 50%);
-  --color-checker: #e9e5dc;
-  /* A soft halo behind illustrations, so the black magpie stands out. */
-  --color-illustration-halo: rgb(255 255 255 / 80%);
-  /* Each kind of clip has its own quiet color, for icons and their tiles. */
-  --color-kind-text: #5b616c;
-  --color-kind-text-soft: #eeebe4;
-  --color-kind-link: #2f66d0;
-  --color-kind-link-soft: rgb(47 102 208 / 11%);
-  --color-kind-image: #1a8a82;
-  --color-kind-image-soft: rgb(26 138 130 / 11%);
-  --color-kind-files: #a8691b;
-  --color-kind-files-soft: rgb(168 105 27 / 12%);
-
-  /* Syntax highlighting, drawn from the kind colors and the sheen. */
-  --color-code-keyword: #5b45b8;
-  --color-code-string: #1a7a73;
-  --color-code-number: #9a5d12;
-  --color-code-comment: #7a808a;
-  --color-code-title: #2f66d0;
-  --color-code-attribute: #a63d55;
   /* Formatted clips are previewed as a document on paper, in both themes. */
   --color-document-background: #ffffff;
-  --color-document-text: #15191f;
-  --color-document-rule: rgb(21 25 31 / 15%);
-  --shadow-sm: 0 1px 2px rgb(21 25 31 / 8%);
-  --shadow-md: 0 8px 24px rgb(21 25 31 / 14%);
-  --color-backdrop: rgb(21 25 31 / 25%);
+  --color-document-text: #191627;
+  --color-document-rule: rgb(25 22 39 / 15%);
+}
+
+:root,
+[data-theme='light'] {
+  --color-sky-band: #d5ccff;
+  --color-hover: rgb(98 71 232 / 8%);
+  --color-pressed: rgb(98 71 232 / 14%);
+  --color-checker: #e9e6f8;
+  --color-backdrop: rgb(25 22 39 / 35%);
+
+  /* Syntax highlighting, drawn from the inks of the candy colors. */
+  --color-code-keyword: #6247e8;
+  --color-code-string: #0c6b42;
+  --color-code-number: #94560a;
+  --color-code-comment: #706b8c;
+  --color-code-title: #1460a6;
+  --color-code-attribute: #a82363;
 }
 
 :root[data-theme='dark'] {
   color-scheme: dark;
-  --color-canvas: #16191f;
-  --color-surface: #1d2128;
-  --color-surface-sunken: #121419;
-  --color-hover: rgb(255 255 255 / 6%);
-  --color-pressed: rgb(255 255 255 / 10%);
-  --color-border: #2b3039;
-  --color-border-strong: #3c424d;
-  --color-text: #e9eaed;
-  --color-text-muted: #a3a8b2;
-  --color-text-subtle: #747a85;
-  --color-accent: #6e9bff;
-  --color-accent-hover: #8db1ff;
-  --color-accent-soft: rgb(110 155 255 / 16%);
-  --color-accent-text: #0e1116;
-  --color-danger: #f0715c;
-  --color-danger-soft: rgb(240 113 92 / 14%);
-  --color-warning-soft: rgb(230 170 60 / 16%);
-  --color-focus-ring: rgb(110 155 255 / 55%);
-  --color-checker: #262a32;
-  --color-illustration-halo: rgb(255 255 255 / 9%);
-  --color-kind-text: #a3a8b2;
-  --color-kind-text-soft: #252a32;
-  --color-kind-link: #7ea6ff;
-  --color-kind-link-soft: rgb(110 155 255 / 14%);
-  --color-kind-image: #4cc4b9;
-  --color-kind-image-soft: rgb(76 196 185 / 13%);
-  --color-kind-files: #e0a352;
-  --color-kind-files-soft: rgb(224 163 82 / 13%);
+  --color-canvas: #1a1730;
+  --color-surface: #272342;
+  --color-surface-sunken: #1f1b38;
+  --color-line: #38325c;
+  --color-line-strong: #4e4779;
+  --color-text: #f4f2ff;
+  --color-text-muted: #bdb7de;
+  --color-text-subtle: #9c95c1;
+  --color-accent: #b0a1ff;
+  --color-accent-soft: #3a3170;
+  --color-danger: #ff9a90;
+  --color-danger-soft: #4d2437;
+  --color-focus-ring: #b0a1ff;
 
-  --color-code-keyword: #b2a6f2;
-  --color-code-string: #5fcfc4;
-  --color-code-number: #e7b06a;
-  --color-code-comment: #7d838e;
-  --color-code-title: #8eb2ff;
-  --color-code-attribute: #f095a8;
-  --shadow-sm: 0 1px 2px rgb(0 0 0 / 30%);
-  --shadow-md: 0 8px 24px rgb(0 0 0 / 45%);
-  --color-backdrop: rgb(0 0 0 / 50%);
+  /* By night the main button is the white of the plumage. */
+  --color-primary: #f4f2ff;
+  --color-primary-hover: #ffffff;
+  --color-primary-base: #aaa1d8;
+  --color-on-primary: #191627;
+
+  --shadow-card: 0 0.5rem 1.25rem -0.75rem rgb(0 0 0 / 45%);
+  --shadow-float: 0 1rem 2.5rem -0.75rem rgb(0 0 0 / 70%);
+
+  --color-sky-band: #a493f5;
+  --color-hover: rgb(176 161 255 / 12%);
+  --color-pressed: rgb(176 161 255 / 20%);
+  --color-checker: #312c52;
+  --color-backdrop: rgb(10 8 22 / 60%);
+
+  --color-code-keyword: #b9acff;
+  --color-code-string: #8fe6b3;
+  --color-code-number: #ffd27a;
+  --color-code-comment: #9c95c1;
+  --color-code-title: #9fd0ff;
+  --color-code-attribute: #ffa9cb;
 }
 
 @media (prefers-reduced-motion: reduce) {
   :root {
     --duration-fast: 0ms;
     --duration-normal: 0ms;
-    /* Still turning, gently: it says work is going on. */
+    /* Still moving, gently: they say work is going on. */
     --duration-spin: 2.4s;
+    --duration-pulse: 3s;
   }
 }

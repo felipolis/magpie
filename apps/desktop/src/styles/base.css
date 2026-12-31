@@ -1,3 +1,4 @@
+@import '@magpie/design/theme.css';
 @import './tokens.css';
 
 *,
@@ -15,7 +16,7 @@ body {
 body {
   background: var(--color-canvas);
   color: var(--color-text);
-  font-family: var(--font-ui);
+  font-family: var(--font-body);
   font-size: var(--text-md);
   line-height: var(--leading-normal);
   -webkit-font-smoothing: antialiased;
@@ -24,9 +25,22 @@ body {
   cursor: default;
 }
 
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+
+h1,
+h2 {
+  font-family: var(--font-display);
+  font-weight: var(--weight-display);
+  line-height: var(--leading-display);
+}
+
 button,
 input,
-select,
 textarea {
   font: inherit;
   color: inherit;
@@ -38,13 +52,13 @@ button {
 
 /* scrollbar-width is not inherited, so every element sets it. */
 * {
-  scrollbar-color: var(--color-border-strong) transparent;
+  scrollbar-color: var(--color-line-strong) transparent;
   scrollbar-width: thin;
 }
 
 :focus-visible {
   outline: var(--focus-ring-width) solid var(--color-focus-ring);
-  outline-offset: var(--focus-ring-width);
+  outline-offset: var(--border-width);
 }
 
 /* Lucide icons size and weigh themselves from the surrounding context. */
@@ -65,32 +79,22 @@ button {
   white-space: nowrap;
 }
 
-/*
-  Anything tagged with a clip kind gets that kind's colors as --kind-color
-  and --kind-soft, so every component tints kinds the same way.
-*/
-[data-kind='text'] {
-  --kind-color: var(--color-kind-text);
-  --kind-soft: var(--color-kind-text-soft);
+/* What just arrived on a screen rises into place. */
+@keyframes appear {
+  from {
+    opacity: 0;
+    transform: translateY(var(--motion-rise));
+  }
 }
 
-[data-kind='link'] {
-  --kind-color: var(--color-kind-link);
-  --kind-soft: var(--color-kind-link-soft);
+/* A pulsing shape that holds the place of something still loading. */
+.skeleton {
+  background: var(--color-canvas);
+  animation: pulse var(--duration-pulse) ease-in-out infinite;
 }
 
-[data-kind='image'] {
-  --kind-color: var(--color-kind-image);
-  --kind-soft: var(--color-kind-image-soft);
-}
-
-[data-kind='files'] {
-  --kind-color: var(--color-kind-files);
-  --kind-soft: var(--color-kind-files-soft);
-}
-
-/* Secrets keep to the quietest colors. */
-[data-kind='secret'] {
-  --kind-color: var(--color-text-muted);
-  --kind-soft: var(--color-surface-sunken);
+@keyframes pulse {
+  50% {
+    opacity: 0.45;
+  }
 }

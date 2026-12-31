@@ -62,6 +62,16 @@ impl ModelStore {
         assets.iter().all(|asset| self.path(asset).is_file())
     }
 
+    /// Bytes still to download for these assets, 0 when all are here.
+    #[must_use]
+    pub fn missing_size(&self, assets: &[Asset]) -> u64 {
+        assets
+            .iter()
+            .filter(|asset| !self.path(asset).is_file())
+            .map(|asset| asset.size)
+            .sum()
+    }
+
     /// Bytes the folder takes on disk, partial downloads included.
     #[must_use]
     pub fn size(&self) -> u64 {

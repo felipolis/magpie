@@ -36,9 +36,9 @@
     display: inline-flex;
     align-self: flex-start;
     gap: var(--space-0-5);
-    padding: var(--space-0-5);
+    padding: var(--space-1);
     border-radius: var(--radius-md);
-    background: var(--color-surface-sunken);
+    background: var(--color-canvas);
   }
 
   button {
@@ -49,6 +49,8 @@
     background: transparent;
     color: var(--color-text-muted);
     font-size: var(--text-md);
+    font-weight: var(--weight-semibold);
+    white-space: nowrap;
     transition:
       background-color var(--duration-fast) var(--ease-standard),
       color var(--duration-fast) var(--ease-standard);
@@ -59,9 +61,7 @@
   }
 
   .selected {
-    background: var(--color-surface);
-    color: var(--color-text);
-    font-weight: var(--weight-medium);
-    box-shadow: var(--shadow-sm);
+    background: var(--color-primary);
+    color: var(--color-on-primary);
   }
 </style>

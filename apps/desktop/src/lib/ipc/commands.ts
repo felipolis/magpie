@@ -105,14 +105,12 @@ export function getAiStatus(): Promise<AiStatus> {
   return invoke('get_ai_status');
 }
 
-/** Turns local AI on (downloading what it needs once) or off (keeping its files). */
+/**
+ * Turns local AI on, downloading what is missing, or off, keeping its files.
+ * Turning it on again starts a part that failed or stopped.
+ */
 export function setAiEnabled(enabled: boolean): Promise<AiStatus> {
   return invoke('set_ai_enabled', { enabled });
-}
-
-/** Lets local AI's assistant use the graphics card or not. */
-export function setAiGpu(enabled: boolean): Promise<AiStatus> {
-  return invoke('set_ai_gpu', { enabled });
 }
 
 /** Turns local AI off and deletes its files, freeing the space. */

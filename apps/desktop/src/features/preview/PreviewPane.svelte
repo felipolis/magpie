@@ -55,13 +55,39 @@
 </script>
 
 <div class="preview">
-  <header>
-    <h2>Preview</h2>
-    <span class="kind" data-kind={kind.tint}>
-      <kind.icon aria-hidden="true" />
-      {kind.label}
-    </span>
-    <div class="actions">
+  <!-- The header wears the clip's colors, which stay bright at night too. -->
+  <header data-kind={kind.tint} data-theme="light">
+    <span class="badge"><kind.icon aria-hidden="true" /></span>
+    <div class="summary">
+      <h2>{kind.label}</h2>
+      <p class="meta">
+        {#if clip.source}
+          {#if clip.source.hasIcon}
+            <img class="source-icon" src={sourceIconUrl(clip.source.id)} alt="" />
+          {/if}
+          <span>{clip.source.name}</span>
+          <span aria-hidden="true">·</span>
+        {/if}
+        <time
+          datetime={new Date(clip.copiedAt).toISOString()}
+          title={formatDateTime(clip.copiedAt)}
+        >
+          {formatRelativeTime(clip.copiedAt, now)}
+        </time>
+        <span aria-hidden="true">·</span>
+        <span>{timesCopied}</span>
+        <span aria-hidden="true">·</span>
+        <span>{formatBytes(clip.sizeBytes)}</span>
+        {#if clip.image}
+          <span aria-hidden="true">·</span>
+          <span>{clip.image.width} × {clip.image.height}</span>
+        {:else if clip.kind === 'files'}
+          <span aria-hidden="true">·</span>
+          <span>{clip.fileCount === 1 ? '1 file' : `${String(clip.fileCount)} files`}</span>
+        {/if}
+      </p>
+    </div>
+    <div class="tools">
       <IconButton
         label={clip.pinned
           ? `Unpin (${primaryModifierLabel} P)`
@@ -74,63 +100,8 @@
       <IconButton label="Delete ({primaryModifierLabel} ⌫)" tone="danger" onclick={ondelete}>
         <Trash />
       </IconButton>
-      {#if clip.hasFormatting}
-        <IconButton
-          label="{primary.label} as plain text (Shift ↵)"
-          onclick={() => {
-            onpick(false, true);
-          }}
-        >
-          <RemoveFormatting />
-        </IconButton>
-      {/if}
-      {#if alternate}
-        <Button
-          title="{alternate.label} ({primaryModifierLabel} ↵)"
-          onclick={() => {
-            onpick(true, false);
-          }}
-        >
-          <alternate.icon aria-hidden="true" />
-          {alternate.label}
-        </Button>
-      {/if}
-      <Button
-        variant="primary"
-        title="{primary.label} (↵)"
-        onclick={() => {
-          onpick(false, false);
-        }}
-      >
-        <primary.icon aria-hidden="true" />
-        {primary.label}
-      </Button>
     </div>
   </header>
-
-  <p class="meta">
-    {#if clip.source}
-      {#if clip.source.hasIcon}
-        <img class="source-icon" src={sourceIconUrl(clip.source.id)} alt="" />
-      {/if}
-      <span>{clip.source.name}</span>
-      <span aria-hidden="true">·</span>
-    {/if}
-    <time datetime={new Date(clip.copiedAt).toISOString()} title={formatDateTime(clip.copiedAt)}>
-      {formatRelativeTime(clip.copiedAt, now)}
-    </time>
-    <span aria-hidden="true">·</span>
-    <span>{timesCopied}</span>
-    <span aria-hidden="true">·</span>
-    <span>{formatBytes(clip.sizeBytes)}</span>
-    {#if clip.image}
-      <span aria-hidden="true">·</span>
-      <span>{clip.image.width} × {clip.image.height}</span>
-    {:else if clip.kind === 'files'}
-      <span aria-hidden="true">·</span>
-      <span>{clip.fileCount === 1 ? '1 file' : `${String(clip.fileCount)} files`}</span>
-    {/if}
-  </p>
 
   <!-- Keyed by clip, so each newly selected clip plays the appear animation. -->
   {#key clip.id}
@@ -138,6 +109,42 @@
       <ClipBody {clip} {now} {oncompose} {revealed} {onreveal} />
     </div>
   {/key}
+
+  <footer>
+    {#if clip.hasFormatting}
+      <Button
+        variant="ghost"
+        title="{primary.label} as plain text (Shift ↵)"
+        onclick={() => {
+          onpick(false, true);
+        }}
+      >
+        <RemoveFormatting aria-hidden="true" />
+        Plain text
+      </Button>
+    {/if}
+    {#if alternate}
+      <Button
+        title="{alternate.label} ({primaryModifierLabel} ↵)"
+        onclick={() => {
+          onpick(true, false);
+        }}
+      >
+        <alternate.icon aria-hidden="true" />
+        {alternate.label}
+      </Button>
+    {/if}
+    <Button
+      variant="primary"
+      title="{primary.label} (↵)"
+      onclick={() => {
+        onpick(false, false);
+      }}
+    >
+      <primary.icon aria-hidden="true" />
+      {primary.label}
+    </Button>
+  </footer>
 </div>
 
 <style>
@@ -145,55 +152,48 @@
     display: flex;
     flex: 1;
     flex-direction: column;
-    gap: var(--space-3);
     min-height: 0;
-    padding: var(--space-4) var(--space-5) var(--space-5);
   }
 
-  /* The actions move under the title rather than overflow a narrow pane. */
   header {
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
-    gap: var(--space-2);
+    gap: var(--space-3);
+    padding: var(--space-3) var(--space-4);
+    border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+    background: var(--kind-tile);
+    color: var(--kind-ink);
+    transition: background-color var(--duration-normal) var(--ease-standard);
+  }
+
+  .badge {
+    --icon-size: var(--size-icon-md);
+
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: var(--size-control);
+    height: var(--size-control);
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
+  }
+
+  .summary {
+    flex: 1;
+    min-width: 0;
   }
 
   h2 {
-    margin: 0 var(--space-1) 0 0;
     font-size: var(--text-lg);
-    font-weight: var(--weight-bold);
-  }
-
-  .kind {
-    --icon-size: var(--size-icon-sm);
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-1);
-    padding: var(--space-0-5) var(--space-2);
-    border-radius: var(--radius-full);
-    background: var(--kind-soft);
-    color: var(--kind-color);
-    font-size: var(--text-sm);
-    font-weight: var(--weight-medium);
-  }
-
-  .actions {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    margin-left: auto;
   }
 
   .meta {
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
-    gap: var(--space-1-5);
-    margin: 0;
-    padding-bottom: var(--space-3);
-    border-bottom: var(--border-width) solid var(--color-border);
-    color: var(--color-text-subtle);
+    flex-wrap: wrap;
+    gap: 0 var(--space-1-5);
     font-size: var(--text-sm);
+    font-weight: var(--weight-medium);
   }
 
   .source-icon {
@@ -201,16 +201,22 @@
     height: var(--size-source-icon);
   }
 
+  .tools {
+    display: flex;
+    gap: var(--space-1);
+  }
+
   .body {
     flex: 1;
     min-height: 0;
+    padding: var(--space-4) var(--space-4) 0;
     animation: appear var(--duration-normal) var(--ease-standard);
   }
 
-  @keyframes appear {
-    from {
-      opacity: 0;
-      translate: 0 var(--motion-rise);
-    }
+  footer {
+    display: flex;
+    justify-content: flex-end;
+    gap: var(--space-2);
+    padding: var(--space-4);
   }
 </style>

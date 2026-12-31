@@ -54,24 +54,21 @@
 <style>
   .search {
     --icon-size: var(--size-icon);
+
     display: flex;
     flex: none;
     align-items: center;
     gap: var(--space-3);
     height: var(--size-search);
     padding: 0 var(--space-4);
-    border: var(--border-width) solid var(--color-border);
     border-radius: var(--radius-lg);
-    background: var(--color-surface-sunken);
+    background: var(--color-canvas);
     color: var(--color-text-subtle);
-    transition:
-      border-color var(--duration-fast) var(--ease-standard),
-      box-shadow var(--duration-fast) var(--ease-standard);
+    transition: box-shadow var(--duration-fast) var(--ease-standard);
   }
 
   .search:focus-within {
-    border-color: var(--color-accent);
-    box-shadow: 0 0 0 var(--focus-ring-width) var(--color-accent-soft);
+    box-shadow: inset 0 0 0 var(--border-width) var(--color-accent);
     color: var(--color-accent);
   }
 
@@ -79,11 +76,13 @@
     flex: 1;
     min-width: 0;
     height: 100%;
+    padding: 0;
     border: none;
     outline: none;
     background: transparent;
     color: var(--color-text);
     font-size: var(--text-lg);
+    font-weight: var(--weight-medium);
     user-select: text;
   }
 
@@ -93,7 +92,7 @@
 
   .busy {
     display: inline-flex;
-    color: var(--color-text-subtle);
+    color: var(--color-accent);
   }
 
   /* The field's own clear button would duplicate Escape. */

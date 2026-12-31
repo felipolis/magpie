@@ -46,13 +46,10 @@ const PLATFORMS: readonly PlatformCard[] = [
 <section class="platforms" id="download">
   <div class="container">
     <header class="intro">
-      <p class="eyebrow" data-reveal>
-        Download
-      </p>
-      <h2 data-reveal style="--reveal-order: 1">
-        Free, for every desk.
+      <h2 class="section-title" data-reveal style="--reveal-order: 1">
+        Free, for every desk
       </h2>
-      <p class="lead" data-reveal style="--reveal-order: 2">
+      <p class="section-lead" data-reveal style="--reveal-order: 2">
         The latest release is <span data-latest-version>on GitHub</span>. Every link below always
         points at it.
       </p>
@@ -99,18 +96,12 @@ const PLATFORMS: readonly PlatformCard[] = [
     display: grid;
     gap: var(--space-5);
     justify-items: center;
-    max-width: var(--text-width-wide);
-    margin: 0 auto var(--space-12);
+    margin-bottom: var(--space-12);
     text-align: center;
   }
 
-  h2 {
-    font-size: var(--text-3xl);
-  }
-
-  .lead {
-    color: var(--color-ink-soft);
-    font-size: var(--text-lg);
+  .section-lead {
+    color: var(--color-text-muted);
   }
 
   .cards {
@@ -125,38 +116,47 @@ const PLATFORMS: readonly PlatformCard[] = [
     grid-template-rows: auto auto auto 1fr auto;
     gap: var(--space-3);
     padding: var(--space-8);
-    border: var(--border-width) solid var(--color-line);
-    border-radius: var(--radius-xl);
-    background: var(--color-paper);
+    border-radius: var(--radius-2xl);
+    background: var(--color-surface);
     box-shadow: var(--shadow-card);
   }
 
   .card[data-current] {
-    border-color: var(--sheen-blue);
     box-shadow:
-      0 0 0 1px var(--sheen-blue),
-      var(--shadow-float);
+      0 0 0 var(--focus-ring-width) var(--color-accent),
+      var(--shadow-card);
   }
 
   .platform-icon {
-    --icon-size: var(--size-icon-lg);
+    --icon-size: var(--space-8);
 
     display: grid;
     place-items: center;
     width: var(--size-platform-icon);
     height: var(--size-platform-icon);
-    border-radius: var(--radius-md);
-    background: var(--color-ink);
-    color: var(--color-paper);
+    border-radius: var(--radius-lg);
+    background: var(--color-sky);
+    color: var(--color-on-sky);
+  }
+
+  [data-platform-card='mac'] .platform-icon {
+    background: var(--color-rose);
+    color: var(--color-on-rose);
+  }
+
+  [data-platform-card='linux'] .platform-icon {
+    background: var(--color-butter);
+    color: var(--color-on-butter);
   }
 
   h3 {
+    margin-top: var(--space-1);
     font-size: var(--text-2xl);
   }
 
   .requirements,
   .first-launch {
-    color: var(--color-muted);
+    color: var(--color-text-muted);
     font-size: var(--text-sm);
   }
 
@@ -173,37 +173,37 @@ const PLATFORMS: readonly PlatformCard[] = [
     justify-content: space-between;
     gap: var(--space-3);
     padding: var(--space-3) var(--space-4);
-    border: var(--border-width) solid var(--color-line);
-    border-radius: var(--radius-md);
-    font-weight: var(--weight-semibold);
+    border-radius: var(--radius-lg);
+    background: var(--color-canvas);
+    font-weight: var(--weight-bold);
     text-decoration: none;
     transition:
-      border-color var(--duration-fast) var(--ease-out),
-      background var(--duration-fast) var(--ease-out);
+      background-color var(--duration-fast) var(--ease-standard),
+      color var(--duration-fast) var(--ease-standard);
   }
 
   .installers :global(a:hover) {
-    border-color: var(--color-ink);
-    background: var(--color-cream);
+    background: var(--color-accent-soft);
+    color: var(--color-accent);
   }
 
   .installers :global(.installer-details) {
-    color: var(--color-muted);
+    color: var(--color-text-subtle);
     font-size: var(--text-xs);
-    font-weight: var(--weight-regular);
+    font-weight: var(--weight-medium);
   }
 
   .current-badge {
     position: absolute;
-    top: var(--space-6);
-    right: var(--space-6);
+    top: var(--space-8);
+    right: var(--space-8);
     display: none;
     padding: var(--space-1) var(--space-3);
     border-radius: var(--radius-full);
     background: var(--color-accent-soft);
     color: var(--color-accent);
     font-size: var(--text-xs);
-    font-weight: var(--weight-semibold);
+    font-weight: var(--weight-bold);
   }
 
   [data-current] .current-badge {

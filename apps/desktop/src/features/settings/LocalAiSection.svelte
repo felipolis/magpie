@@ -1,149 +1,180 @@
 <!--
-  Magpie's local AI, as one switch. It downloads its models once, when
-  turned on, and keeps them until the user deletes them here; nothing ever
+  Magpie's local AI: one button downloads it, and it is ready when the
+  download ends. It stays until the user removes it here; nothing ever
   leaves the computer.
 -->
 <script lang="ts">
+  import Check from '@lucide/svelte/icons/check';
+  import Download from '@lucide/svelte/icons/download';
+  import RotateCw from '@lucide/svelte/icons/rotate-cw';
+  import Sparkles from '@lucide/svelte/icons/sparkles';
   import Trash2 from '@lucide/svelte/icons/trash-2';
 
-  import type { AiStatus } from '$lib/ipc/types';
+  import { type LocalAi, downloadShare } from '$features/ai/local-ai.svelte';
   import { formatBytes } from '$lib/format/bytes';
+  import type { AiStatus } from '$lib/ipc/types';
   import Button from '$lib/ui/Button.svelte';
   import ConfirmDialog from '$lib/ui/ConfirmDialog.svelte';
+  import ProgressBar from '$lib/ui/ProgressBar.svelte';
   import SettingRow from '$lib/ui/SettingRow.svelte';
-  import SettingsSection from '$lib/ui/SettingsSection.svelte';
-  import Switch from '$lib/ui/Switch.svelte';
-  import { type LocalAi, downloadShare } from '$features/ai/local-ai.svelte';
+  import SettingsCard from '$lib/ui/SettingsCard.svelte';
+  import Spinner from '$lib/ui/Spinner.svelte';
 
   let { ai }: { ai: LocalAi } = $props();
 
-  const LABEL = 'Artificial intelligence';
   const WHAT_IT_DOES =
-    'Find screenshots by the words in them and clips by what they mean, in your language or another, and rewrite, shorten or translate text before you paste it. It all runs on this computer: nothing is sent anywhere.';
-  const GPU_LABEL = 'Use the graphics card';
-  const GPU_NOTE =
-    'Describing, reading and rewriting run several times faster on a graphics card. Without one, or with this off, the processor does the work.';
+    'Finds screenshots by the words in them and clips by what they mean, and rewrites or translates text before you paste it. It all runs on this computer: nothing is sent anywhere.';
 
-  let confirmingDelete = $state(false);
+  let confirmingRemoval = $state(false);
 
-  /** What it is doing, in words, after what it does. */
-  function phaseNote(status: AiStatus): string {
+  /** What the user should know about where it stands, if anything. */
+  function note(status: AiStatus): string | null {
     switch (status.phase) {
-      case 'off':
-        return status.installed
-          ? 'Its files are already here, so it is ready right away.'
-          : `It downloads about ${formatBytes(status.downloadSize)} once.`;
       case 'downloading':
         return status.total === 0
           ? 'Starting the download…'
-          : `Downloading ${formatBytes(status.done)} of ${formatBytes(status.total)}…`;
-      case 'loading':
-        return 'Getting ready…';
-      case 'ready':
-        return status.problem ? `On, but one part did not start. ${status.problem}` : 'On.';
+          : `Downloading ${formatBytes(status.done)} of ${formatBytes(status.total)}. You can close this window.`;
       case 'failed':
         return `It could not start: ${status.error}`;
+      case 'ready':
+        return status.problem && `One part is not working. ${status.problem}`;
       case 'unavailable':
         return 'It is not available on this computer.';
+      case 'off':
+      case 'loading':
+        return null;
     }
   }
 </script>
 
+{#snippet start(label: string, Icon: typeof Download)}
+  <Button
+    variant="primary"
+    onclick={() => {
+      void ai.start();
+    }}
+  >
+    <Icon aria-hidden="true" />
+    {label}
+  </Button>
+{/snippet}
+
 {#if ai.status}
   {@const status = ai.status}
   {@const share = downloadShare(status)}
-  <SettingsSection title={LABEL}>
-    <SettingRow label={LABEL} description={`${WHAT_IT_DOES} ${phaseNote(status)}`}>
-      <Switch
-        checked={ai.on}
-        disabled={status.phase === 'unavailable'}
-        label={LABEL}
-        onchange={(enabled) => {
-          void ai.setEnabled(enabled);
-        }}
-      />
-      {#snippet below()}
-        {#if share !== null}
-          <progress max="1" value={share} aria-label="Download"></progress>
-        {/if}
-      {/snippet}
-    </SettingRow>
-    {#if status.phase !== 'unavailable'}
-      <SettingRow label={GPU_LABEL} description={GPU_NOTE}>
-        <Switch
-          checked={status.gpu}
-          label={GPU_LABEL}
-          onchange={(enabled) => {
-            void ai.setGpu(enabled);
-          }}
-        />
-      </SettingRow>
+  {@const text = note(status)}
+  {@const busy = status.phase === 'downloading' || status.phase === 'loading'}
+  {@const broken = status.phase === 'failed' || status.problem !== null}
+  {#snippet details()}
+    {#if share !== null}
+      <ProgressBar value={share} label="Download" />
     {/if}
+    {#if text}
+      <p class={['note', { broken }]}>{text}</p>
+    {/if}
+  {/snippet}
+  <SettingsCard>
+    <SettingRow
+      label="Artificial intelligence"
+      description={WHAT_IT_DOES}
+      below={share !== null || text ? details : undefined}
+    >
+      {#if status.phase === 'downloading'}
+        <Button
+          onclick={() => {
+            void ai.cancel();
+          }}
+        >
+          Cancel
+        </Button>
+      {:else if status.phase === 'loading'}
+        <span class="state"><Spinner /> Getting ready…</span>
+      {:else if broken}
+        {@render start('Try again', RotateCw)}
+      {:else if status.phase === 'ready'}
+        <span class="state ready"><Check aria-hidden="true" /> Ready</span>
+      {:else if status.phase === 'off' && status.installed}
+        {@render start('Turn on', Sparkles)}
+      {:else if status.phase === 'off'}
+        {@render start(`Download ${formatBytes(status.downloadSize)}`, Download)}
+      {/if}
+    </SettingRow>
     {#if status.removalPending}
       <SettingRow
         label="Space on this computer"
-        description={`The last ${formatBytes(status.usedBytes)} of its files are freed the next time Magpie starts.`}
+        description={`The last ${formatBytes(status.usedBytes)} are freed the next time Magpie starts.`}
       />
-    {:else if status.usedBytes > 0}
+    {:else if status.usedBytes > 0 && !busy}
       <SettingRow
         label="Space on this computer"
-        description={`Its files take ${formatBytes(status.usedBytes)}. Delete them to free the space; turning it on again downloads them back.`}
+        description={`It takes ${formatBytes(status.usedBytes)}.`}
       >
         <Button
           variant="danger"
           onclick={() => {
-            confirmingDelete = true;
+            confirmingRemoval = true;
           }}
         >
           <Trash2 aria-hidden="true" />
-          Delete files
+          Remove
         </Button>
       </SettingRow>
     {/if}
     {#if ai.error}
       <p class="error" role="alert">{ai.error}</p>
     {/if}
-  </SettingsSection>
+  </SettingsCard>
 
   <ConfirmDialog
-    open={confirmingDelete}
-    title="Delete the AI files?"
-    message={`Artificial intelligence turns off and its ${formatBytes(status.usedBytes)} of files are deleted. What it found in your clips is forgotten; your clips stay.`}
-    confirmLabel="Delete files"
+    open={confirmingRemoval}
+    title="Remove artificial intelligence?"
+    message={`This frees ${formatBytes(status.usedBytes)} and forgets what it found in your clips. Your clips stay, and you can download it again any time.`}
+    confirmLabel="Remove"
     onconfirm={() => {
-      confirmingDelete = false;
-      void ai.deleteFiles();
+      confirmingRemoval = false;
+      void ai.remove();
     }}
     oncancel={() => {
-      confirmingDelete = false;
+      confirmingRemoval = false;
     }}
   />
 {/if}
 
 <style>
-  progress {
-    width: 100%;
-    height: var(--size-progress);
-    border: none;
+  .state {
+    --icon-size: var(--size-icon-sm);
+
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1-5);
+    padding: var(--space-1-5) var(--space-3);
     border-radius: var(--radius-full);
-    background: var(--color-surface-sunken);
-    accent-color: var(--color-accent);
+    background: var(--color-canvas);
+    font-weight: var(--weight-bold);
   }
 
-  progress::-webkit-progress-bar {
-    border-radius: var(--radius-full);
-    background: var(--color-surface-sunken);
+  .ready {
+    background: var(--color-mint);
+    color: var(--color-on-mint);
   }
 
-  progress::-webkit-progress-value {
-    border-radius: var(--radius-full);
-    background: var(--color-accent);
+  .note {
+    color: var(--color-text-muted);
+    font-weight: var(--weight-semibold);
+  }
+
+  /* Under the progress bar. */
+  .note:not(:first-child) {
+    margin-top: var(--space-2);
+  }
+
+  .note.broken,
+  .error {
+    color: var(--color-danger);
   }
 
   .error {
-    margin: 0;
-    padding: 0 var(--space-4) var(--space-3);
-    color: var(--color-danger);
-    font-size: var(--text-sm);
+    padding: var(--space-3) var(--space-5);
+    font-weight: var(--weight-semibold);
   }
 </style>

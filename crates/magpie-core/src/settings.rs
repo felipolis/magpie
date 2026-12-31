@@ -45,8 +45,6 @@ pub struct Settings {
     /// Whether Magpie's local AI is on: reading text in images, search by
     /// meaning and the assistant, all running on this computer.
     pub local_ai: bool,
-    /// Whether the assistant may run on the graphics card, when there is one.
-    pub local_ai_gpu: bool,
 }
 
 impl Default for Settings {
@@ -62,11 +60,8 @@ impl Default for Settings {
             show_widget: true,
             secrets: SecretHandling::ForgetSoon,
             check_for_updates: true,
-            // It downloads several gigabytes, so the user turns it on.
+            // It downloads several gigabytes, so the user asks for it.
             local_ai: false,
-            // Several times faster where there is a graphics card, and the
-            // same as the processor where there is none.
-            local_ai_gpu: true,
         }
     }
 }
@@ -212,6 +207,14 @@ mod tests {
         }
         .validate()
         .expect("no age limit is valid");
+    }
+
+    #[test]
+    fn settings_of_an_earlier_version_still_load() {
+        let settings: Settings =
+            serde_json::from_str(r#"{ "localAi": true, "localAiGpu": false }"#)
+                .expect("a setting that no longer exists");
+        assert!(settings.local_ai);
     }
 
     #[test]

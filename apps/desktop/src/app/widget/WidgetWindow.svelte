@@ -7,7 +7,7 @@
   import { getCurrentWindow } from '@tauri-apps/api/window';
   import { onMount } from 'svelte';
 
-  import MagpieSprite from '$features/widget/MagpieSprite.svelte';
+  import MagpieSprite from '$features/mascot/MagpieSprite.svelte';
   import { openWidgetMenu, togglePopup } from '$lib/ipc/commands';
   import { onClipRecorded } from '$lib/ipc/events';
 
@@ -83,6 +83,8 @@
   }
 
   .widget {
+    --bird-size: var(--size-widget-bird);
+
     display: grid;
     place-items: center;
     width: 100vw;

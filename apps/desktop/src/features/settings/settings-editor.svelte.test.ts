@@ -16,7 +16,6 @@ const SETTINGS: Settings = {
   secrets: 'forgetSoon',
   checkForUpdates: true,
   localAi: false,
-  localAiGpu: true,
 };
 
 function view(settings: Settings, launchAtLogin = false): SettingsView {

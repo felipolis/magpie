@@ -6,8 +6,7 @@ Takes the screenshots in docs/media from a demo history, on Windows.
 Builds a debug Magpie with its own identifier (app.magpie.demo), so it keeps
 its data apart from a real Magpie, fills its history from demo-history.json
 and captures the windows. The artificial intelligence shots need its models in
-the demo's local data folder (download them once by turning it on in a demo
-run); without them those shots are skipped. Popups and the settings window are captured on
+the demo's local data folder (download them once in a demo run); without them those shots are skipped. Popups and the settings window are captured on
 their own with PrintWindow, so nothing else on the screen can show up in
 them; the widget scene is taken over a plain backdrop window.
 
@@ -46,8 +45,8 @@ $Installed = @{
 $CornerRadius = 8
 # Room around the widget scene, in logical pixels.
 $SceneMargin = 40
-# The backdrop of the widget scene: the cream of the brand.
-$BackdropColor = '#ECE7DC'
+# The backdrop of the widget scene: the lilac sky of the brand.
+$BackdropColor = '#D5CCFF'
 # How long windows get to appear or repaint, in milliseconds.
 $Settle = 1200
 
@@ -99,10 +98,12 @@ public static class MagpieShot {
         PrintWindow(window, dc, PW_RENDERFULLCONTENT);
         g.ReleaseHdc(dc);
       }
-      var area = new Rectangle(visible.Left - outer.Left, visible.Top - outer.Top, visible.Right - visible.Left, visible.Bottom - visible.Top);
+      // Inside the thin border Windows draws, which PrintWindow leaves black.
+      int dpi = (int)GetDpiForWindow(window), border = dpi / 96;
+      var area = new Rectangle(visible.Left - outer.Left + border, visible.Top - outer.Top + border, visible.Right - visible.Left - 2 * border, visible.Bottom - visible.Top - 2 * border);
       var shot = new Bitmap(area.Width, area.Height, PixelFormat.Format32bppArgb);
       using (var g = Graphics.FromImage(shot))
-      using (var path = RoundedRectangle(new Rectangle(0, 0, area.Width, area.Height), cornerRadius * (int)GetDpiForWindow(window) / 96)) {
+      using (var path = RoundedRectangle(new Rectangle(0, 0, area.Width, area.Height), cornerRadius * dpi / 96)) {
         g.SmoothingMode = SmoothingMode.AntiAlias;
         using (var brush = new TextureBrush(full, area)) { g.FillPath(brush, path); }
       }
@@ -275,16 +276,13 @@ function Save-AiShots {
   $popup = $Automation::FromHandle((Open-Popup))
   Click-Control (Find-Control $popup 'Settings' 'Button')
   $settings = Wait-Until 'the settings window' { Find-Window 'Magpie Settings' } -Seconds 10
-  # The section is at the end of the window.
-  [System.Windows.Forms.SendKeys]::SendWait('{END}')
-  Start-Sleep -Milliseconds $Settle
-  Click-Control (Find-Control $settings 'Artificial intelligence' 'Button')
+  Start-Sleep -Milliseconds ($Settle * 2)
+  Click-Control (Find-Control $settings 'Local AI' 'TabItem')
+  Click-Control (Find-Control $settings 'Turn on' 'Button')
   Wait-Until 'the assistant' { Get-Process llama-server -ErrorAction SilentlyContinue } -Seconds 120 | Out-Null
   Write-Host "  indexing the demo history for $IndexingSeconds s"
   Start-Sleep -Seconds $IndexingSeconds
   [MagpieShot]::SetForegroundWindow([IntPtr]$settings.Current.NativeWindowHandle) | Out-Null
-  # From the end, back up until the section's title shows.
-  [System.Windows.Forms.SendKeys]::SendWait('{END}{UP 5}')
   Start-Sleep -Milliseconds $Settle
   Save-Shot ([MagpieShot]::Capture([IntPtr]$settings.Current.NativeWindowHandle, $CornerRadius)) 'settings-ai.png'
   [MagpieShot]::Close([IntPtr]$settings.Current.NativeWindowHandle)

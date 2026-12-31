@@ -13,22 +13,12 @@ pub(crate) async fn get_ai_status(app: AppHandle) -> CommandResult<AiStatus> {
     off_runtime(move || Ok(app.state::<AiState>().status())).await
 }
 
-/// Turns local AI on (downloading what it needs once) or off (keeping its
-/// files for next time).
+/// Turns local AI on, downloading what is missing, or off, keeping its files.
+/// Turning it on again starts a part that failed or stopped.
 #[tauri::command]
 pub(crate) async fn set_ai_enabled(app: AppHandle, enabled: bool) -> CommandResult<AiStatus> {
     off_runtime(move || {
         ai::set_enabled(&app, enabled)?;
-        Ok(app.state::<AiState>().status())
-    })
-    .await
-}
-
-/// Lets the assistant use the graphics card or not.
-#[tauri::command]
-pub(crate) async fn set_ai_gpu(app: AppHandle, enabled: bool) -> CommandResult<AiStatus> {
-    off_runtime(move || {
-        ai::set_gpu(&app, enabled)?;
         Ok(app.state::<AiState>().status())
     })
     .await

@@ -5,6 +5,7 @@ import {
   faFont,
   faImage,
   faLink,
+  faLock,
   type IconDefinition,
 } from '@fortawesome/free-solid-svg-icons';
 import type { ImageMetadata } from 'astro';
@@ -12,7 +13,7 @@ import { Image } from 'astro:assets';
 
 import Icon from './Icon.astro';
 
-export type ClipKind = 'text' | 'link' | 'image' | 'files';
+export type ClipKind = 'text' | 'link' | 'image' | 'files' | 'secret';
 
 interface Props {
   kind: ClipKind;
@@ -30,9 +31,10 @@ const KIND_ICONS: Readonly<Record<ClipKind, IconDefinition>> = {
   link: faLink,
   image: faImage,
   files: faFileLines,
+  secret: faLock,
 };
 /** Matches --size-clip-icon, so thumbnails are sharp at that size. */
-const THUMBNAIL_WIDTH = 36;
+const THUMBNAIL_WIDTH = 44;
 
 const { kind, title, meta, thumbnail, swatch, class: className } = Astro.props;
 ---
@@ -64,10 +66,10 @@ const { kind, title, meta, thumbnail, swatch, class: className } = Astro.props;
     align-items: center;
     gap: var(--space-3);
     min-width: 0;
-    padding: var(--space-3);
-    border: var(--border-width) solid var(--color-line);
-    border-radius: var(--radius-md);
-    background: var(--color-paper);
+    padding: var(--space-2-5) var(--space-3) var(--space-2-5) var(--space-2-5);
+    border-radius: var(--radius-lg);
+    background: var(--color-surface);
+    color: var(--color-text);
   }
 
   .visual {
@@ -79,9 +81,9 @@ const { kind, title, meta, thumbnail, swatch, class: className } = Astro.props;
     width: var(--size-clip-icon);
     height: var(--size-clip-icon);
     overflow: hidden;
-    border-radius: var(--radius-sm);
-    background: var(--kind-soft);
-    color: var(--kind-color);
+    border-radius: var(--radius-md);
+    background: var(--kind-tile);
+    color: var(--kind-ink);
   }
 
   .visual img {
@@ -102,19 +104,21 @@ const { kind, title, meta, thumbnail, swatch, class: className } = Astro.props;
     line-height: var(--leading-snug);
   }
 
-  .title {
+  .title,
+  .meta {
     overflow: hidden;
-    font-size: var(--text-sm);
-    font-weight: var(--weight-semibold);
     text-overflow: ellipsis;
     white-space: nowrap;
   }
 
+  .title {
+    font-size: var(--text-sm);
+    font-weight: var(--weight-bold);
+  }
+
   .meta {
-    overflow: hidden;
-    color: var(--color-muted);
+    color: var(--color-text-subtle);
     font-size: var(--text-xs);
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    font-weight: var(--weight-medium);
   }
 </style>

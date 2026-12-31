@@ -2,22 +2,27 @@
 import {
   faCalculator,
   faCircleCheck,
-  faEyeSlash,
   faFileLines,
   faFont,
   faImage,
   faLink,
-  faLock,
-  faMagnifyingGlass,
   faPalette,
-  faPenToSquare,
   faTable,
   faThumbtack,
 } from '@fortawesome/free-solid-svg-icons';
+
+import delivering from '$brand/scenes/delivering.webp';
+import editing from '$brand/scenes/editing.webp';
+import guarding from '$brand/scenes/guarding.webp';
+import pinning from '$brand/scenes/pinning.webp';
+import searching from '$brand/scenes/searching.webp';
+import secret from '$brand/scenes/secret.webp';
+
 import ClipCard from '../components/ClipCard.astro';
 import Icon from '../components/Icon.astro';
 import KeyCap from '../components/KeyCap.astro';
 import MagpieSprite from '../components/MagpieSprite.astro';
+import Scene from '../components/Scene.astro';
 
 const KINDS = [
   { kind: 'text', icon: faFont, label: 'Plain and formatted text' },
@@ -34,7 +39,7 @@ const PRIVACY = [
 
 /** What Magpie recognises in a copy, and what it offers to do with it. */
 const TYPES = [
-  { icon: faPalette, label: '#1FA39A', action: 'As RGB' },
+  { icon: faPalette, label: '#6247E8', action: 'As RGB' },
   { icon: faTable, label: 'A CSV table', action: 'As Markdown' },
   { icon: faCalculator, label: '12 × 3.5 + 10%', action: '= 46.2' },
 ];
@@ -42,36 +47,39 @@ const TYPES = [
 const EDITS = ['Fix writing', 'Shorter', 'Spanish'];
 
 /** Matches the bird's size on the little desk. */
-const DESK_BIRD_WIDTH = 200;
+const DESK_BIRD_WIDTH = 288;
+/** Match --size-scene and --size-scene-lg. */
+const SCENE_WIDTH = 208;
+const LARGE_SCENE_WIDTH = 304;
 ---
 
 <section class="features" id="features">
   <div class="container">
-    <header class="intro">
-      <p class="eyebrow" data-reveal>
-        What it does
-      </p>
-      <h2 data-reveal style="--reveal-order: 1">
-        A bird that remembers, so you don't have to.
-      </h2>
-    </header>
+    <h2 class="section-title" data-reveal>
+      A bird that remembers, so you don't have to
+    </h2>
 
     <div class="cabinet">
       <article class="card paste" data-reveal>
-        <h3>Paste in one keystroke</h3>
-        <p>
-          Open Magpie over any app, pick a clip and press Enter: it lands right where you were
-          typing. Need it on the clipboard instead? Add Ctrl.
-        </p>
-        <div class="sequence" aria-hidden="true">
-          <KeyCap mac="⌥">Alt</KeyCap>
-          <KeyCap mac="⇧">Shift</KeyCap>
-          <KeyCap>V</KeyCap>
-          <span class="then">then</span>
-          <KeyCap>↵</KeyCap>
-          <span class="done">
-            <Icon icon={faCircleCheck} /> Pasted
-          </span>
+        <div class="words">
+          <h3>Paste in one keystroke</h3>
+          <p>
+            Open Magpie over any app, pick a clip and press Enter: it lands right where you were
+            typing. Need it on the clipboard instead? Add Ctrl.
+          </p>
+          <div class="sequence" aria-hidden="true">
+            <KeyCap mac="⌥">Alt</KeyCap>
+            <KeyCap mac="⇧">Shift</KeyCap>
+            <KeyCap>V</KeyCap>
+            <span class="then">then</span>
+            <KeyCap>↵</KeyCap>
+            <span class="done">
+              <Icon icon={faCircleCheck} /> Pasted
+            </span>
+          </div>
+        </div>
+        <div class="scene wide">
+          <Scene image={delivering} width={LARGE_SCENE_WIDTH} />
         </div>
       </article>
 
@@ -82,24 +90,20 @@ const DESK_BIRD_WIDTH = 200;
           you copy. Click it to open your history without leaving your app.
         </p>
         <div class="desk">
-          <MagpieSprite class="desk-bird" width={DESK_BIRD_WIDTH} interactive />
           <span class="desk-hint">Go on, click it.</span>
+          <MagpieSprite class="desk-bird" width={DESK_BIRD_WIDTH} interactive />
         </div>
       </article>
 
-      <article class="card search" data-reveal style="--reveal-order: 2">
+      <article class="card search" data-reveal>
+        <div class="scene">
+          <Scene image={searching} width={SCENE_WIDTH} />
+        </div>
         <h3>Find it in a keystroke</h3>
         <p>Search any part of a word, the app it came from, or filter by kind.</p>
-        <div class="search-demo" aria-hidden="true">
-          <span class="field">
-            <Icon icon={faMagnifyingGlass} />
-            <span class="typed">release</span>
-          </span>
-          <ClipCard kind="text" title="Write the release notes" meta="Text · Notion · 12 min ago" />
-        </div>
       </article>
 
-      <article class="card kinds" data-reveal>
+      <article class="card kinds" data-reveal style="--reveal-order: 1">
         <h3>Everything you copy</h3>
         <ul>
           {KINDS.map((item) => (
@@ -111,38 +115,40 @@ const DESK_BIRD_WIDTH = 200;
         </ul>
       </article>
 
-      <article class="card private" data-reveal style="--reveal-order: 1">
-        <span class="badge">
-          <Icon icon={faLock} />
-        </span>
-        <h3>It stays on your computer</h3>
-        <p>Your history is a small encrypted file on your disk. Nothing is sent anywhere.</p>
-        <ul>
-          {PRIVACY.map((line) => (
-            <li>{line}</li>
-          ))}
-        </ul>
+      <article class="card private" data-reveal>
+        <div class="words">
+          <h3>It stays on your computer</h3>
+          <p>Your history is a small encrypted file on your disk. Nothing is sent anywhere.</p>
+          <ul>
+            {PRIVACY.map((line) => (
+              <li>
+                <Icon icon={faCircleCheck} />
+                {line}
+              </li>
+            ))}
+          </ul>
+        </div>
+        <div class="scene">
+          <Scene image={guarding} width={SCENE_WIDTH} />
+        </div>
       </article>
 
-      <article class="card pins" data-reveal style="--reveal-order: 2">
-        <span class="badge">
-          <Icon icon={faThumbtack} />
-        </span>
-        <h3>Keep what matters</h3>
-        <p>
-          Pinned clips stay forever. Everything else follows the limits you set: how many clips, how
-          many days.
-        </p>
-        <ClipCard
-          class="pinned"
-          kind="text"
-          title="Thanks for reaching out! I'm away until Monday."
-          meta="Text · Notepad · pinned"
-        >
-          <span class="pin">
-            <Icon icon={faThumbtack} label="Pinned" />
-          </span>
-        </ClipCard>
+      <article class="card pins" data-reveal style="--reveal-order: 1">
+        <div class="words">
+          <h3>Keep what matters</h3>
+          <p>
+            Pinned clips stay forever. Everything else follows the limits you set: how many clips,
+            how many days.
+          </p>
+          <ClipCard kind="text" title="Away until Monday" meta="Text · Notepad">
+            <span class="pin">
+              <Icon icon={faThumbtack} label="Pinned" />
+            </span>
+          </ClipCard>
+        </div>
+        <div class="scene">
+          <Scene image={pinning} width={SCENE_WIDTH} />
+        </div>
       </article>
 
       <article class="card types" data-reveal>
@@ -163,9 +169,9 @@ const DESK_BIRD_WIDTH = 200;
       </article>
 
       <article class="card edit" data-reveal style="--reveal-order: 1">
-        <span class="badge">
-          <Icon icon={faPenToSquare} />
-        </span>
+        <div class="scene">
+          <Scene image={editing} width={SCENE_WIDTH} />
+        </div>
         <h3>Edit before pasting</h3>
         <p>
           Press <KeyCap mac="⌘">Ctrl</KeyCap>
@@ -180,15 +186,15 @@ const DESK_BIRD_WIDTH = 200;
       </article>
 
       <article class="card secrets" data-reveal style="--reveal-order: 2">
-        <span class="badge">
-          <Icon icon={faEyeSlash} />
-        </span>
+        <div class="scene">
+          <Scene image={secret} width={SCENE_WIDTH} />
+        </div>
         <h3>Secrets stay hidden</h3>
         <p>
           Passwords, API keys, tokens and card numbers are named, never shown, and forgotten after
           five minutes unless you pin them.
         </p>
-        <ClipCard kind="text" title="Hidden password" meta="Secret · 3 min ago" />
+        <ClipCard kind="secret" title="Hidden password" meta="Secret · 3 min ago" />
       </article>
     </div>
   </div>
@@ -199,15 +205,10 @@ const DESK_BIRD_WIDTH = 200;
     padding-block: var(--space-section);
   }
 
-  .intro {
-    display: grid;
-    gap: var(--space-4);
+  .features .section-title {
     max-width: var(--text-width-wide);
-    margin-bottom: var(--space-12);
-  }
-
-  h2 {
-    font-size: var(--text-3xl);
+    margin: 0 auto var(--space-12);
+    text-align: center;
   }
 
   .cabinet {
@@ -216,44 +217,87 @@ const DESK_BIRD_WIDTH = 200;
     gap: var(--space-5);
   }
 
+  /* Each card is a tile of one candy color, with its ink for the text. */
   .card {
-    display: grid;
-    align-content: start;
+    --tile: var(--color-surface);
+    --ink: var(--color-text-muted);
+
+    display: flex;
+    flex-direction: column;
     gap: var(--space-3);
+    min-width: 0;
     padding: var(--space-8);
-    border: var(--border-width) solid var(--color-line);
-    border-radius: var(--radius-xl);
-    background: var(--color-paper);
-    box-shadow: var(--shadow-card);
+    border-radius: var(--radius-2xl);
+    background: var(--tile);
+    color: var(--ink);
+    font-weight: var(--weight-medium);
   }
 
   .card h3 {
+    color: var(--color-plumage);
     font-size: var(--text-2xl);
   }
 
-  .card p {
-    color: var(--color-ink-soft);
+  .words {
+    display: grid;
+    flex: 1;
+    align-content: center;
+    gap: var(--space-3);
+    min-width: 0;
+  }
+
+  .scene {
+    flex: none;
+    width: var(--size-scene);
+    height: var(--size-scene);
+    margin-inline: auto;
   }
 
   .paste {
-    grid-column: span 4;
-    background: var(--color-ink);
-    color: var(--color-on-night);
-    border-color: transparent;
-  }
+    --tile: var(--color-gold);
+    --ink: var(--color-on-gold);
 
-  .paste p {
-    max-width: var(--text-width);
-    color: var(--color-on-night-muted);
+    grid-column: span 4;
   }
 
   .widget {
+    --tile: var(--color-sky);
+    --ink: var(--color-on-sky);
+
     grid-column: span 2;
     grid-row: span 2;
   }
 
+  .search {
+    --tile: var(--color-peach);
+    --ink: var(--color-on-peach);
+  }
+
+  .private {
+    --tile: var(--color-lilac);
+    --ink: var(--color-on-lilac);
+  }
+
+  .pins {
+    --tile: var(--color-rose);
+    --ink: var(--color-on-rose);
+  }
+
+  .edit {
+    --tile: var(--color-butter);
+    --ink: var(--color-on-butter);
+  }
+
+  .secrets {
+    --tile: var(--color-mint);
+    --ink: var(--color-on-mint);
+  }
+
   .search,
-  .kinds {
+  .kinds,
+  .types,
+  .edit,
+  .secrets {
     grid-column: span 2;
   }
 
@@ -262,70 +306,30 @@ const DESK_BIRD_WIDTH = 200;
     grid-column: span 3;
   }
 
-  .types,
-  .edit,
-  .secrets {
-    grid-column: span 2;
-  }
-
-  .type-list,
-  .chips {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-2);
-    margin: var(--space-2) 0 0;
-    padding: 0;
-    list-style: none;
-  }
-
-  .type-list {
-    flex-direction: column;
-  }
-
-  .type-list li {
-    --icon-size: var(--size-icon);
-
-    display: flex;
+  .paste,
+  .private,
+  .pins {
+    flex-direction: row;
     align-items: center;
-    gap: var(--space-3);
-    padding: var(--space-2) var(--space-3);
-    border: var(--border-width) solid var(--color-line);
-    border-radius: var(--radius-md);
-    background: var(--color-cream);
-    color: var(--color-ink-soft);
+    gap: var(--space-6);
   }
 
-  .type-label {
-    flex: 1;
-    font-weight: var(--weight-semibold);
-  }
-
-  .type-action,
-  .chips li {
-    padding: var(--space-1) var(--space-3);
-    border-radius: var(--radius-full);
-    background: var(--color-accent-soft);
-    color: var(--color-accent);
-    font-size: var(--text-sm);
-    font-weight: var(--weight-semibold);
+  .wide {
+    width: var(--size-scene-lg);
   }
 
   /* The shortcut, played key by key. */
   .sequence {
-    --key-background: var(--color-night-raised);
-    --key-border: var(--color-night-line);
-    --key-color: var(--color-on-night);
-
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: var(--space-2);
-    margin-top: var(--space-4);
+    margin-top: var(--space-3);
     font-size: var(--text-xl);
   }
 
   .sequence :global(.key) {
-    animation: press var(--duration-sequence) var(--ease-out) infinite;
+    animation: press var(--duration-sequence) var(--ease-standard) infinite;
   }
 
   .sequence :global(.key:nth-of-type(2)) {
@@ -342,36 +346,28 @@ const DESK_BIRD_WIDTH = 200;
   }
 
   .then {
-    color: var(--color-on-night-muted);
     font-size: var(--text-sm);
+    font-weight: var(--weight-semibold);
   }
 
   .done {
     display: inline-flex;
     align-items: center;
     gap: var(--space-2);
-    color: var(--sheen-teal);
-    font-size: var(--text-sm);
-    font-weight: var(--weight-semibold);
-    animation: confirm var(--duration-sequence) var(--ease-out) infinite;
+    font-size: var(--text-md);
+    font-weight: var(--weight-bold);
+    animation: confirm var(--duration-sequence) var(--ease-standard) infinite;
   }
 
   @keyframes press {
     0%,
+    14%,
     100% {
       transform: none;
-      border-bottom-width: var(--size-key-depth);
     }
 
     6% {
-      transform: translateY(calc(var(--size-key-depth) - var(--size-key-depth-pressed)));
-      border-bottom-width: var(--size-key-depth-pressed);
-      border-color: var(--sheen-teal);
-    }
-
-    14% {
-      transform: none;
-      border-bottom-width: var(--size-key-depth);
+      transform: translateY(var(--depth-sm)) scale(0.96);
     }
   }
 
@@ -395,74 +391,39 @@ const DESK_BIRD_WIDTH = 200;
 
   /* A corner of a desktop, where the magpie waits. */
   .desk {
-    position: relative;
-    display: grid;
-    justify-items: end;
-    align-content: end;
-    min-height: var(--size-desk);
-    margin-top: auto;
-    padding: var(--space-4);
-    border-radius: var(--radius-lg);
-    background:
-      radial-gradient(circle at 70% 70%, var(--glow-teal), transparent 60%),
-      linear-gradient(160deg, var(--color-sand), var(--color-cream));
-  }
-
-  .desk :global(.desk-bird) {
-    width: var(--size-desk-bird);
-  }
-
-  .desk-hint {
-    position: absolute;
-    top: var(--space-4);
-    left: var(--space-4);
-    color: var(--color-muted);
-    font-size: var(--text-xs);
-    font-style: italic;
-  }
-
-  .pinned {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    justify-content: flex-end;
     margin-top: var(--space-3);
   }
 
-  .pin {
-    margin-left: auto;
-    color: var(--color-accent);
+  .desk :global(.desk-bird) {
+    align-self: center;
+    width: min(100%, var(--size-desk-bird));
   }
 
-  .search-demo {
-    display: grid;
-    gap: var(--space-3);
-    margin-top: var(--space-2);
+  /* What the bird says, from just over its head. */
+  .desk-hint {
+    align-self: center;
+    margin-bottom: calc(-1 * var(--space-16));
+    translate: var(--space-24) 0;
+    padding: var(--space-2) var(--space-4);
+    border-radius: var(--radius-lg) var(--radius-lg) var(--radius-lg) var(--space-1);
+    background: var(--color-surface);
+    color: var(--color-text);
+    font-size: var(--text-sm);
+    font-weight: var(--weight-bold);
   }
 
-  .field {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    padding: var(--space-3);
-    border: var(--border-width) solid var(--color-accent);
-    border-radius: var(--radius-md);
-    background: var(--color-cream);
-    color: var(--color-muted);
-  }
-
-  .typed {
-    color: var(--color-ink);
-    border-right: var(--size-caret) solid var(--color-accent);
-    padding-right: var(--size-caret);
-    animation: caret var(--duration-caret) steps(1) infinite;
-  }
-
-  @keyframes caret {
-    50% {
-      border-color: transparent;
-    }
+  .kinds {
+    justify-content: center;
   }
 
   .kinds ul {
     display: grid;
     gap: var(--space-2);
+    margin-top: var(--space-2);
   }
 
   .kinds li {
@@ -470,86 +431,132 @@ const DESK_BIRD_WIDTH = 200;
     align-items: center;
     gap: var(--space-3);
     padding: var(--space-3) var(--space-4);
-    border-radius: var(--radius-md);
-    background: var(--kind-soft);
-    color: var(--kind-color);
-    font-weight: var(--weight-semibold);
-  }
-
-  .badge {
-    --icon-size: var(--size-icon-lg);
-
-    display: grid;
-    place-items: center;
-    width: var(--size-control);
-    height: var(--size-control);
-    border-radius: var(--radius-md);
-    background: var(--gradient-sheen);
-    color: var(--color-paper);
+    border-radius: var(--radius-lg);
+    background: var(--kind-tile);
+    color: var(--kind-ink);
+    font-weight: var(--weight-bold);
   }
 
   .private ul {
     display: grid;
     gap: var(--space-2);
-    margin-top: var(--space-2);
   }
 
   .private li {
-    padding-left: var(--space-6);
-    background: linear-gradient(var(--sheen-teal), var(--sheen-teal)) left 0.65em / 0.5rem 2px
-      no-repeat;
-    color: var(--color-ink-soft);
+    display: flex;
+    gap: var(--space-2);
+    font-size: var(--text-sm);
+    font-weight: var(--weight-semibold);
   }
 
-  @media (width < 64rem) {
+  /* The icon keeps to the first line of its text. */
+  .private li :global(.icon) {
+    margin-top: 0.2em;
+  }
+
+  .pin {
+    --icon-size: var(--text-xs);
+
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: var(--space-8);
+    height: var(--space-8);
+    margin-left: auto;
+    border-radius: var(--radius-full);
+    background: var(--color-rose);
+    color: var(--color-on-rose);
+  }
+
+  .type-list,
+  .chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin-top: auto;
+    padding-top: var(--space-2);
+  }
+
+  .type-list {
+    flex-direction: column;
+  }
+
+  .type-list li {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    padding: var(--space-3) var(--space-3) var(--space-3) var(--space-4);
+    border-radius: var(--radius-lg);
+    background: var(--color-canvas);
+    color: var(--color-text);
+  }
+
+  .type-label {
+    flex: 1;
+    font-weight: var(--weight-bold);
+  }
+
+  .type-action,
+  .chips li {
+    padding: var(--space-1) var(--space-3);
+    border-radius: var(--radius-full);
+    background: var(--color-primary);
+    color: var(--color-on-primary);
+    font-size: var(--text-xs);
+    font-weight: var(--weight-bold);
+  }
+
+  .secrets > :global(.clip) {
+    margin-top: auto;
+  }
+
+  @media (width < 72rem) {
     .cabinet {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 
     .paste,
-    .widget {
+    .widget,
+    .private,
+    .pins,
+    .secrets {
       grid-column: span 2;
       grid-row: auto;
     }
 
     .search,
     .kinds,
-    .private,
-    .pins,
     .types,
     .edit {
       grid-column: span 1;
     }
-
-    .secrets {
-      grid-column: span 2;
-    }
   }
 
-  @media (width < 40rem) {
+  @media (width < 44rem) {
     .cabinet {
       grid-template-columns: minmax(0, 1fr);
     }
 
-    .card,
-    .paste,
-    .widget,
-    .search,
-    .kinds,
-    .private,
-    .pins,
-    .types,
-    .edit,
-    .secrets {
+    .card {
       grid-column: auto;
       padding: var(--space-6);
+    }
+
+    .paste,
+    .private,
+    .pins {
+      flex-direction: column-reverse;
+      align-items: stretch;
+    }
+
+    .wide {
+      width: 100%;
     }
   }
 
   @media (prefers-reduced-motion: reduce) {
     .sequence :global(.key),
-    .done,
-    .typed {
+    .done {
       animation: none;
     }
   }

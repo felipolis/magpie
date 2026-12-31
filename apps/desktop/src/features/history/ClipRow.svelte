@@ -68,6 +68,7 @@
   <div class="actions">
     <IconButton
       label={pick.label}
+      size="small"
       tabindex={-1}
       onclick={(event: MouseEvent) => {
         event.stopPropagation();
@@ -78,6 +79,7 @@
     </IconButton>
     <IconButton
       label="Delete"
+      size="small"
       tone="danger"
       tabindex={-1}
       onclick={(event: MouseEvent) => {
@@ -97,43 +99,34 @@
     flex: none;
     align-items: center;
     gap: var(--space-3);
-    padding: var(--space-3) var(--space-2) var(--space-3) var(--space-3);
-    border: var(--border-width) solid var(--color-border);
+    padding: var(--space-2-5);
     border-radius: var(--radius-lg);
-    background: var(--color-surface);
     outline: none;
-    transition:
-      background-color var(--duration-fast) var(--ease-standard),
-      border-color var(--duration-fast) var(--ease-standard),
-      box-shadow var(--duration-fast) var(--ease-standard);
+    transition: background-color var(--duration-fast) var(--ease-standard);
   }
 
   .row:hover {
-    border-color: var(--color-border-strong);
     background: var(--color-surface-sunken);
   }
 
   .selected,
   .selected:hover {
-    border-color: var(--color-accent);
     background: var(--color-accent-soft);
-    box-shadow: 0 0 0 var(--focus-ring-width) var(--color-accent-soft);
   }
 
-  /* The selected clip is marked with the sheen of the magpie's wing. */
-  .row::before {
+  /* A thick ring, inside the row so the list never clips it. */
+  .row::after {
     content: '';
     position: absolute;
-    inset-block: var(--space-3);
-    left: calc(-1 * var(--border-width));
-    width: var(--size-selection-bar);
-    border-radius: var(--radius-full);
-    background: var(--gradient-sheen);
+    inset: 0;
+    border: var(--focus-ring-width) solid var(--color-accent);
+    border-radius: inherit;
     opacity: 0;
+    pointer-events: none;
     transition: opacity var(--duration-fast) var(--ease-standard);
   }
 
-  .selected::before {
+  .selected::after {
     opacity: 1;
   }
 
@@ -141,7 +134,7 @@
     display: flex;
     flex: 1;
     flex-direction: column;
-    gap: var(--space-1);
+    gap: var(--space-0-5);
     min-width: 0;
   }
 
@@ -153,8 +146,8 @@
   }
 
   .title {
-    font-weight: var(--weight-semibold);
-    line-height: var(--leading-tight);
+    font-size: var(--text-md);
+    font-weight: var(--weight-bold);
   }
 
   .meta {
@@ -163,7 +156,11 @@
     gap: var(--space-1-5);
     color: var(--color-text-subtle);
     font-size: var(--text-sm);
-    line-height: var(--leading-tight);
+    font-weight: var(--weight-medium);
+  }
+
+  .selected .meta {
+    color: var(--color-text-muted);
   }
 
   .source {
@@ -182,21 +179,26 @@
   }
 
   .pin {
-    --icon-size: var(--size-icon-sm);
-    display: inline-flex;
-    color: var(--color-accent);
+    --icon-size: var(--size-icon-xs);
+
+    display: inline-grid;
+    flex: none;
+    place-items: center;
+    width: var(--size-icon-lg);
+    height: var(--size-icon-lg);
+    border-radius: var(--radius-full);
+    background: var(--color-rose);
+    color: var(--color-on-rose);
   }
 
   /* Quick actions show on the row under the pointer and on the selected one. */
   .actions {
-    display: flex;
+    display: none;
     flex: none;
-    opacity: 0;
-    transition: opacity var(--duration-fast) var(--ease-standard);
   }
 
   .row:hover .actions,
   .selected .actions {
-    opacity: 1;
+    display: flex;
   }
 </style>

@@ -53,10 +53,8 @@
 
   h3 {
     margin: var(--space-2) 0 0;
-    color: var(--color-text-subtle);
-    font-size: var(--text-xs);
-    font-weight: var(--weight-semibold);
-    text-transform: uppercase;
+    font-size: var(--text-md);
+    font-weight: var(--weight-bold);
   }
 
   .note {

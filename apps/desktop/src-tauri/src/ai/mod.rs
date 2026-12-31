@@ -8,6 +8,7 @@
 mod indexer;
 mod translations;
 
+use std::fmt::Display;
 use std::fs;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -66,7 +67,7 @@ pub(crate) struct Capabilities {
 pub(crate) struct AiStatus {
     #[serde(flatten)]
     phase: Phase,
-    /// What turning it on downloads at most, in bytes.
+    /// What turning it on still has to download, in bytes.
     download_size: u64,
     /// Whether every file it needs is already here.
     installed: bool,
@@ -74,8 +75,6 @@ pub(crate) struct AiStatus {
     used_bytes: u64,
     /// Files in use when they were deleted, freed the next time Magpie starts.
     removal_pending: bool,
-    /// Whether the assistant may use the graphics card.
-    gpu: bool,
     ready: Capabilities,
     /// Why a part did not start, while the others work.
     problem: Option<String>,
@@ -97,8 +96,9 @@ pub(crate) struct AiState {
     assistant: Mutex<Option<Arc<Assistant>>>,
     /// Searches already translated to English.
     translations: Mutex<Translations>,
-    /// Whether the assistant may use the graphics card, as the settings say.
-    gpu: AtomicBool,
+    /// Whether the assistant failed on the graphics card (a faulty driver, too
+    /// little memory): it then runs on the processor until Magpie restarts.
+    graphics_failed: AtomicBool,
     phase: Mutex<Phase>,
     problem: Mutex<Option<String>>,
     /// Turning on and off, one at a time. Taken before `phase`, and never
@@ -147,7 +147,7 @@ impl AiState {
             embedder: Mutex::default(),
             assistant: Mutex::default(),
             translations: Mutex::default(),
-            gpu: AtomicBool::new(true),
+            graphics_failed: AtomicBool::new(false),
             phase: Mutex::new(Phase::Off),
             problem: Mutex::default(),
             activation: Mutex::default(),
@@ -192,6 +192,7 @@ impl AiState {
     }
 
     /// Lets go of an assistant whose server stopped by itself, and says so.
+    /// It starts again on the processor, in case the graphics card was why.
     pub(crate) fn lose_assistant(&self, app: &AppHandle, lost: &Arc<Assistant>, error: &str) {
         {
             let mut assistant = lock(&self.assistant);
@@ -204,10 +205,8 @@ impl AiState {
             *assistant = None;
         }
         tracing::error!(%error, "the assistant stopped");
-        *lock(&self.problem) = Some(
-            "The assistant stopped. Turn artificial intelligence off and on to start it again."
-                .to_owned(),
-        );
+        self.graphics_failed.store(true, Ordering::Relaxed);
+        *lock(&self.problem) = Some("The assistant stopped.".to_owned());
         announce(app);
     }
 
@@ -251,13 +250,12 @@ impl AiState {
             phase,
             download_size: assets
                 .as_ref()
-                .map_or(0, |assets| assets.iter().map(|asset| asset.size).sum()),
+                .map_or(0, |assets| self.store.missing_size(assets)),
             installed: assets
                 .as_ref()
                 .is_some_and(|assets| self.store.has_all(assets)),
             used_bytes: self.store.size(),
             removal_pending: self.store.clearing_pending(),
-            gpu: self.gpu.load(Ordering::Relaxed),
             ready: Capabilities {
                 image_text: self.reader().is_some(),
                 meaning: self.embedder().is_some(),
@@ -285,41 +283,24 @@ fn unique_assets(features: &[Feature]) -> Option<Vec<Asset>> {
 /// Starts local AI if the settings have it on, e.g. at launch.
 pub(crate) fn start(app: &AppHandle) {
     let settings = app.state::<HistoryState>().lock().settings().clone();
-    app.state::<AiState>()
-        .gpu
-        .store(settings.local_ai_gpu, Ordering::Relaxed);
     if settings.local_ai {
         activate(app);
     }
     indexer::start(app.clone());
 }
 
-/// Turns local AI on or off, saving the choice.
+/// Turns local AI on or off, saving the choice. Turning it on while a part
+/// of it is not working opens every part again.
 pub(crate) fn set_enabled(app: &AppHandle, enabled: bool) -> CommandResult<()> {
     commands::settings::change(app, |settings| settings.local_ai = enabled)?;
     if enabled {
+        let has_problem = lock(&app.state::<AiState>().problem).is_some();
+        if has_problem {
+            deactivate(app);
+        }
         activate(app);
     } else {
         deactivate(app);
-    }
-    Ok(())
-}
-
-/// Lets the assistant use the graphics card or not, saving the choice. Its
-/// models open again if it is on, which takes a few seconds.
-pub(crate) fn set_gpu(app: &AppHandle, enabled: bool) -> CommandResult<()> {
-    commands::settings::change(app, |settings| settings.local_ai_gpu = enabled)?;
-    let state = app.state::<AiState>();
-    state.gpu.store(enabled, Ordering::Relaxed);
-    let on = !matches!(
-        *lock(&state.phase),
-        Phase::Off | Phase::Unavailable | Phase::Failed { .. }
-    );
-    if on {
-        deactivate(app);
-        activate(app);
-    } else {
-        announce(app);
     }
     Ok(())
 }
@@ -403,7 +384,10 @@ fn activate(app: &AppHandle) {
                 let phase = match install_and_open(&worker, generation, &assets, &cancel) {
                     Ok(()) => Phase::Ready,
                     Err(error) => {
-                        tracing::error!(%error, "local AI could not start");
+                        // A cancelled start is what the user asked for.
+                        if !cancel.load(Ordering::Relaxed) {
+                            tracing::error!(%error, "local AI could not start");
+                        }
                         Phase::Failed { error }
                     }
                 };
@@ -507,16 +491,37 @@ fn open(
             let server = catalog::LLAMA_SERVER
                 .map(|asset| state.store.path(&asset))
                 .ok_or("The assistant is not available for this computer.")?;
-            let use_gpu = state.gpu.load(Ordering::Relaxed);
-            let assistant =
+            let assistant = start_where_it_works(&state.graphics_failed, cancel, |use_gpu| {
                 Assistant::start(&server, &path(model), &path(projector), use_gpu, cancel)
-                    .map_err(|error| runtime_hint(&format!("The assistant: {error}")))?;
+            })
+            .map_err(|error| runtime_hint(&format!("The assistant: {error}")))?;
             state.keep(generation, |state| {
                 *lock(&state.assistant) = Some(Arc::new(assistant));
             });
         }
     }
     Ok(())
+}
+
+/// Starts something on the graphics card (`true`), several times faster when
+/// there is one, or on the processor (`false`) when it fails there. Once the
+/// processor worked where the card did not, `graphics_failed` skips the card.
+fn start_where_it_works<T, E: Display>(
+    graphics_failed: &AtomicBool,
+    cancel: &AtomicBool,
+    start: impl Fn(bool) -> Result<T, E>,
+) -> Result<T, E> {
+    if !graphics_failed.load(Ordering::Relaxed) {
+        match start(true) {
+            Err(error) if !cancel.load(Ordering::Relaxed) => {
+                tracing::warn!(%error, "the assistant failed on the graphics card");
+            }
+            outcome => return outcome,
+        }
+    }
+    let started = start(false)?;
+    graphics_failed.store(true, Ordering::Relaxed);
+    Ok(started)
 }
 
 /// The loaded runtime, loading it the first time.
@@ -576,6 +581,44 @@ fn announce(app: &AppHandle) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_graphics_card_comes_first() {
+        let failed = AtomicBool::new(false);
+        let started = start_where_it_works(&failed, &AtomicBool::new(false), Ok::<bool, &str>);
+        assert_eq!(started, Ok(true));
+        assert!(!failed.load(Ordering::Relaxed));
+    }
+
+    #[test]
+    fn a_failing_graphics_card_gives_way_to_the_processor() {
+        let failed = AtomicBool::new(false);
+        let cancel = AtomicBool::new(false);
+        let only_processor = |use_gpu| {
+            if use_gpu {
+                Err("no memory")
+            } else {
+                Ok("started")
+            }
+        };
+        assert_eq!(
+            start_where_it_works(&failed, &cancel, only_processor),
+            Ok("started")
+        );
+        // The next start goes straight to the processor.
+        let started = start_where_it_works(&failed, &cancel, Ok::<bool, &str>);
+        assert_eq!(started, Ok(false));
+    }
+
+    #[test]
+    fn a_cancelled_start_is_not_tried_again() {
+        let failed = AtomicBool::new(false);
+        let started = start_where_it_works(&failed, &AtomicBool::new(true), |use_gpu| {
+            Err::<(), bool>(use_gpu)
+        });
+        assert_eq!(started, Err(true));
+        assert!(!failed.load(Ordering::Relaxed));
+    }
 
     #[test]
     fn shared_files_are_downloaded_once() {

@@ -3,7 +3,7 @@
   import ConfirmDialog from '$lib/ui/ConfirmDialog.svelte';
   import Select from '$lib/ui/Select.svelte';
   import SettingRow from '$lib/ui/SettingRow.svelte';
-  import SettingsSection from '$lib/ui/SettingsSection.svelte';
+  import SettingsCard from '$lib/ui/SettingsCard.svelte';
 
   import { FOREVER, historyLimitChoices, retentionChoices, retentionFromChoice } from './choices';
   import type { SettingsEditor } from './settings-editor.svelte';
@@ -21,7 +21,7 @@
 
 {#if editor.view}
   {@const view = editor.view}
-  <SettingsSection title="History">
+  <SettingsCard>
     <SettingRow label="Keep up to" description="The oldest clips make room for new ones.">
       <Select
         label="Keep up to"
@@ -57,7 +57,7 @@
         Clear…
       </Button>
     </SettingRow>
-  </SettingsSection>
+  </SettingsCard>
 
   <ConfirmDialog
     open={confirming}

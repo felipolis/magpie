@@ -46,15 +46,19 @@
     display: flex;
     align-items: center;
     gap: var(--space-2);
-    margin: 0;
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--radius-md);
     font-size: var(--text-sm);
+    font-weight: var(--weight-semibold);
   }
 
   .intact {
-    color: var(--color-kind-image);
+    background: var(--color-mint);
+    color: var(--color-on-mint);
   }
 
   .broken {
+    background: var(--color-danger-soft);
     color: var(--color-danger);
   }
 </style>

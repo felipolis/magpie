@@ -24,24 +24,24 @@
   .link-preview {
     display: flex;
     flex-direction: column;
-    gap: var(--space-1);
+    gap: var(--space-1-5);
   }
 
   p {
-    margin: 0;
     overflow-wrap: anywhere;
     user-select: text;
     cursor: text;
   }
 
   .host {
-    font-size: var(--text-xl);
-    font-weight: var(--weight-semibold);
-    line-height: var(--leading-tight);
+    font-family: var(--font-display);
+    font-size: var(--text-2xl);
+    line-height: var(--leading-display);
   }
 
   .url {
     color: var(--color-accent);
-    font-size: var(--text-md);
+    font-size: var(--text-lg);
+    font-weight: var(--weight-medium);
   }
 </style>

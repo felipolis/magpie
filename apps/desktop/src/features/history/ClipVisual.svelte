@@ -23,7 +23,8 @@
 
 <style>
   .visual {
-    --icon-size: var(--size-icon);
+    --icon-size: var(--size-icon-md);
+
     display: grid;
     flex: none;
     place-items: center;
@@ -31,13 +32,12 @@
     height: var(--size-clip-visual);
     overflow: hidden;
     border-radius: var(--radius-md);
-    background: var(--kind-soft);
-    color: var(--kind-color);
+    background: var(--kind-tile);
+    color: var(--kind-ink);
   }
 
   .image {
     background: var(--color-checker);
-    box-shadow: inset 0 0 0 var(--border-width) var(--color-border);
   }
 
   img,

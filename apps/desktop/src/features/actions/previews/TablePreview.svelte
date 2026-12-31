@@ -55,8 +55,8 @@
   .scroller {
     min-height: 0;
     overflow: auto;
-    border: var(--border-width) solid var(--color-border);
-    border-radius: var(--radius-md);
+    border: var(--border-width) solid var(--color-line);
+    border-radius: var(--radius-lg);
   }
 
   table {
@@ -69,7 +69,7 @@
   th,
   td {
     padding: var(--space-2) var(--space-3);
-    border-bottom: var(--border-width) solid var(--color-border);
+    border-bottom: var(--border-width) solid var(--color-line);
     text-align: left;
     white-space: nowrap;
   }
@@ -78,7 +78,7 @@
     position: sticky;
     top: 0;
     background: var(--color-surface-sunken);
-    font-weight: var(--weight-semibold);
+    font-weight: var(--weight-bold);
   }
 
   tbody tr:last-child td {

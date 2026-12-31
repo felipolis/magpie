@@ -60,7 +60,6 @@ pub fn run() -> tauri::Result<()> {
         .invoke_handler(tauri::generate_handler![
             commands::ai::get_ai_status,
             commands::ai::set_ai_enabled,
-            commands::ai::set_ai_gpu,
             commands::ai::delete_ai_files,
             commands::ai::search_by_meaning,
             commands::ai::assist,

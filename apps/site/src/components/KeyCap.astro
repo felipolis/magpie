@@ -15,16 +15,17 @@ const { mac } = Astro.props;
   .key {
     display: inline-grid;
     place-items: center;
-    min-width: 2em;
-    padding: 0.15em 0.55em;
-    border: var(--border-width) solid var(--key-border, var(--color-line-strong));
-    border-bottom-width: var(--size-key-depth);
+    min-width: 2.1em;
+    padding: 0.2em 0.6em 0.4em;
     border-radius: var(--radius-sm);
-    background: var(--key-background, var(--color-paper));
-    color: var(--key-color, var(--color-ink));
-    font-family: var(--font-mono);
-    font-size: 0.85em;
-    font-weight: var(--weight-medium);
+    background: var(--color-surface);
+    box-shadow:
+      inset 0 calc(-1 * var(--depth-sm)) 0 var(--color-line-strong),
+      inset 0 0 0 1px var(--color-line-strong);
+    color: var(--color-text);
+    font-family: var(--font-body);
+    font-size: 0.9em;
+    font-weight: var(--weight-bold);
     line-height: 1.4;
   }
 </style>

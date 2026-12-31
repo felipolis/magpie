@@ -76,7 +76,7 @@
 
   .prompt {
     color: var(--color-accent);
-    font-size: var(--text-sm);
+    font-weight: var(--weight-semibold);
   }
 
   .hint {

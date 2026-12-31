@@ -6,7 +6,6 @@ import type { AiCapability, AiStatus } from '$lib/ipc/types';
 export interface LocalAiApi {
   getAiStatus(): Promise<AiStatus>;
   setAiEnabled(enabled: boolean): Promise<AiStatus>;
-  setAiGpu(enabled: boolean): Promise<AiStatus>;
   deleteAiFiles(): Promise<AiStatus>;
   onAiStatusChanged(handler: (status: AiStatus) => void): Promise<UnlistenFn>;
 }
@@ -22,12 +21,6 @@ export class LocalAi {
 
   constructor(api: LocalAiApi) {
     this.#api = api;
-  }
-
-  /** Whether it is on: downloading, getting ready, ready or failed. */
-  get on(): boolean {
-    const phase = this.status?.phase;
-    return phase !== undefined && phase !== 'off' && phase !== 'unavailable';
   }
 
   /** Whether one of its parts works right now. */
@@ -50,17 +43,18 @@ export class LocalAi {
     return unlisten;
   }
 
-  async setEnabled(enabled: boolean): Promise<void> {
-    await this.#attempt(() => this.#api.setAiEnabled(enabled));
+  /** Downloads what is missing and gets it ready; also tries again after a failure. */
+  async start(): Promise<void> {
+    await this.#attempt(() => this.#api.setAiEnabled(true));
   }
 
-  /** Lets its assistant use the graphics card or not. */
-  async setGpu(enabled: boolean): Promise<void> {
-    await this.#attempt(() => this.#api.setAiGpu(enabled));
+  /** Stops a download; the files that arrived whole stay. */
+  async cancel(): Promise<void> {
+    await this.#attempt(() => this.#api.setAiEnabled(false));
   }
 
   /** Turns it off and deletes its files. */
-  async deleteFiles(): Promise<void> {
+  async remove(): Promise<void> {
     await this.#attempt(() => this.#api.deleteAiFiles());
   }
 

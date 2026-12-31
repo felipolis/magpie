@@ -2,6 +2,7 @@
   import Settings2 from '@lucide/svelte/icons/settings-2';
   import { onMount, untrack } from 'svelte';
 
+  import treasure from '$brand/scenes/treasure.webp';
   import ComposePanel from '$features/compose/ComposePanel.svelte';
   import { clipActions, type ConvertAction } from '$features/actions/actions';
   import ClipList from '$features/history/ClipList.svelte';
@@ -11,6 +12,7 @@
   import KeyboardHints from '$features/history/KeyboardHints.svelte';
   import { type PopupAction, popupAction } from '$features/history/keyboard';
   import SearchField from '$features/history/SearchField.svelte';
+  import PerchedMagpie from '$features/mascot/PerchedMagpie.svelte';
   import PreviewPane from '$features/preview/PreviewPane.svelte';
   import UpdateBanner from '$features/updates/UpdateBanner.svelte';
   import { LocalAi } from '$features/ai/local-ai.svelte';
@@ -33,7 +35,6 @@
     pasteText,
     searchByMeaning,
     setAiEnabled,
-    setAiGpu,
     deleteAiFiles,
     setClipPinned,
     updateSettings,
@@ -48,8 +49,9 @@
   import type { ClipId, PickAction, Settings } from '$lib/ipc/types';
   import { hasPrimaryModifier, primaryModifierLabel } from '$lib/platform';
   import { applyTheme, followSystemTheme } from '$lib/theme';
-  import BrandMark from '$lib/ui/BrandMark.svelte';
   import Button from '$lib/ui/Button.svelte';
+  import Notice from '$lib/ui/Notice.svelte';
+  import Scene from '$lib/ui/Scene.svelte';
 
   const LIST_ID = 'clip-list';
 
@@ -67,7 +69,6 @@
   const ai = new LocalAi({
     getAiStatus,
     setAiEnabled,
-    setAiGpu,
     deleteAiFiles,
     onAiStatusChanged,
   });
@@ -267,12 +268,12 @@
 <svelte:window onkeydown={handleKeydown} />
 
 <main class="popup">
-  <header class="masthead">
-    <BrandMark />
+  <header class="masthead" data-theme="light">
     <div class="title">
       <h1>Magpie</h1>
       <p>Everything you copy, close at hand.</p>
     </div>
+    <PerchedMagpie />
     <Button
       onclick={() => {
         void openSettings();
@@ -285,17 +286,20 @@
   </header>
 
   {#if settings?.capturePaused}
-    <div class="paused" role="status">
-      <span>Capturing is paused. New copies are not being saved.</span>
-      <Button
-        variant="ghost"
-        onclick={() => {
-          void resumeCapturing();
-        }}
-      >
-        Resume
-      </Button>
-    </div>
+    <Notice tone="butter">
+      Capturing is paused. New copies are not being saved.
+      {#snippet action()}
+        <Button
+          variant="primary"
+          size="small"
+          onclick={() => {
+            void resumeCapturing();
+          }}
+        >
+          Resume
+        </Button>
+      {/snippet}
+    </Notice>
   {/if}
 
   <UpdateBanner status={updates} />
@@ -326,6 +330,7 @@
         <ClipList
           id={LIST_ID}
           clips={browser.clips}
+          loading={!browser.loaded}
           selectedId={browser.selectedId}
           {now}
           {primaryAction}
@@ -383,7 +388,12 @@
           }}
         />
       {:else}
-        <p class="no-preview">Select a clip to see it here.</p>
+        <div class="no-preview">
+          {#if browser.loaded}
+            <Scene image={treasure} tone="butter" />
+            <p>Pick a clip to see it here.</p>
+          {/if}
+        </div>
       {/if}
     </section>
   </div>
@@ -399,59 +409,55 @@
 
 <style>
   .popup {
+    position: relative;
+    isolation: isolate;
     display: flex;
     flex-direction: column;
-    gap: var(--space-4);
-    height: 100vh;
-    padding: var(--space-5) var(--space-5) var(--space-3);
-    overflow: hidden;
-    background: var(--color-canvas);
-  }
-
-  .masthead {
-    position: relative;
-    display: flex;
-    align-items: center;
     gap: var(--space-3);
-    padding-bottom: var(--space-4);
+    height: 100vh;
+    padding: 0 var(--space-5) var(--space-3);
+    overflow: hidden;
   }
 
-  /* The sheen of a magpie's wing, under the app's name. */
-  .masthead::after {
+  /* The sky behind the magpie; the cards rise out of it. */
+  .popup::before {
     content: '';
     position: absolute;
-    inset-inline: 0;
-    bottom: 0;
-    height: var(--size-sheen-line);
-    background: var(--gradient-sheen-line);
+    z-index: -1;
+    inset: 0 0 auto;
+    height: var(--size-sky);
+    background: var(--color-sky-band);
+    border-radius: 0 0 var(--radius-2xl) var(--radius-2xl);
+  }
+
+  /* As tall as the bird, whose feet touch the card below. */
+  .masthead {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: var(--space-6);
+    height: var(--size-masthead);
+    margin-bottom: calc(-1 * var(--space-3));
+  }
+
+  .masthead > :global(.perched) {
+    align-self: flex-end;
+    margin-right: auto;
+    /* The feet stand a little inside the picture's edge. */
+    margin-bottom: calc(-1 * var(--space-1));
   }
 
   .title {
-    flex: 1;
-    min-width: 0;
+    color: var(--color-on-lilac);
   }
 
   h1 {
-    margin: 0;
-    font-size: var(--text-2xl);
-    font-weight: var(--weight-bold);
-    line-height: var(--leading-tight);
+    color: var(--color-plumage);
+    font-size: var(--text-3xl);
   }
 
   .title p {
-    margin: 0;
-    color: var(--color-text-muted);
-    font-size: var(--text-sm);
-  }
-
-  .paused {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-3);
-    padding: var(--space-1) var(--space-2) var(--space-1) var(--space-4);
-    border-radius: var(--radius-lg);
-    background: var(--color-warning-soft);
+    font-weight: var(--weight-semibold);
   }
 
   .panels {
@@ -466,10 +472,9 @@
     display: flex;
     flex-direction: column;
     min-height: 0;
-    border: var(--border-width) solid var(--color-border);
     border-radius: var(--radius-xl);
     background: var(--color-surface);
-    box-shadow: var(--shadow-sm);
+    box-shadow: var(--shadow-card);
   }
 
   .history {
@@ -478,13 +483,18 @@
   }
 
   .no-preview {
+    display: grid;
+    justify-items: center;
+    gap: var(--space-4);
     margin: auto;
-    color: var(--color-text-subtle);
+    color: var(--color-text-muted);
+    font-weight: var(--weight-semibold);
   }
 
   .error {
-    margin: 0;
     color: var(--color-danger);
     font-size: var(--text-sm);
+    font-weight: var(--weight-semibold);
+    text-align: center;
   }
 </style>

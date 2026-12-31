@@ -95,7 +95,7 @@
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div class="compose" onkeydown={handleKeydown}>
-  <header>
+  <header data-theme="light">
     <IconButton label="Back to the preview (Esc)" onclick={onclose}>
       <ArrowLeft />
     </IconButton>
@@ -115,6 +115,7 @@
   <div class="conversions" role="toolbar" aria-label="Conversions">
     {#each [...conversions, ...TEXT_CONVERSIONS] as conversion (conversion.id)}
       <Button
+        size="small"
         disabled={busy}
         onclick={() => {
           apply(conversion.convert);
@@ -131,6 +132,7 @@
       <span class="assistant-label"><Sparkles aria-hidden="true" /> Assistant</span>
       {#each ASSISTANT_ACTIONS as action (action.id)}
         <Button
+          size="small"
           disabled={busy || draft.trim() === ''}
           onclick={() => {
             void assist(action);
@@ -195,20 +197,22 @@
     flex-direction: column;
     gap: var(--space-3);
     min-height: 0;
-    padding: var(--space-4) var(--space-5) var(--space-5);
+    padding-bottom: var(--space-4);
   }
 
   header {
     display: flex;
     align-items: center;
     gap: var(--space-2);
+    padding: var(--space-3) var(--space-4);
+    border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+    background: var(--color-butter);
+    color: var(--color-on-butter);
   }
 
   h2 {
     flex: 1;
-    margin: 0;
     font-size: var(--text-lg);
-    font-weight: var(--weight-bold);
   }
 
   .conversions,
@@ -216,21 +220,29 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: var(--space-2);
+    gap: var(--space-1-5);
+    margin-inline: var(--space-4);
+  }
+
+  .assistant {
+    padding: var(--space-3);
+    border-radius: var(--radius-lg);
+    background: var(--color-accent-soft);
   }
 
   .assistant-label {
     --icon-size: var(--size-icon-sm);
+
     display: inline-flex;
     align-items: center;
     gap: var(--space-1);
+    margin-right: var(--space-1);
     color: var(--color-accent);
-    font-size: var(--text-sm);
-    font-weight: var(--weight-semibold);
+    font-weight: var(--weight-bold);
   }
 
   .assist-error {
-    margin: 0;
+    margin-inline: var(--space-4);
     color: var(--color-danger);
     font-size: var(--text-sm);
   }
@@ -238,31 +250,39 @@
   textarea {
     flex: 1;
     min-height: 0;
-    padding: var(--space-3);
-    border: var(--border-width) solid var(--color-border);
-    border-radius: var(--radius-md);
+    margin-inline: var(--space-4);
+    padding: var(--space-4);
+    border: var(--border-width) solid var(--color-line);
+    border-radius: var(--radius-lg);
     background: var(--color-surface-sunken);
     font-family: var(--font-mono);
     font-size: var(--text-md);
     line-height: var(--leading-normal);
     resize: none;
+    transition: opacity var(--duration-normal) var(--ease-standard);
   }
 
   textarea:focus {
-    border-color: var(--color-focus-ring);
+    border-color: var(--color-accent);
     outline: none;
+  }
+
+  /* The assistant is rewriting it. */
+  textarea[aria-busy='true'] {
+    animation: pulse var(--duration-pulse) ease-in-out infinite;
   }
 
   footer {
     display: flex;
     align-items: center;
     gap: var(--space-2);
+    padding-inline: var(--space-4);
   }
 
   .hint {
     flex: 1;
-    margin: 0;
-    color: var(--color-text-subtle);
+    color: var(--color-text-muted);
     font-size: var(--text-xs);
+    font-weight: var(--weight-medium);
   }
 </style>

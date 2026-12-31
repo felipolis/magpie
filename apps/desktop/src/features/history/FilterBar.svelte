@@ -1,6 +1,4 @@
 <script lang="ts">
-  import Check from '@lucide/svelte/icons/check';
-
   import type { ClipFilter } from '$lib/ipc/types';
   import { primaryModifierLabel } from '$lib/platform';
 
@@ -21,12 +19,13 @@
       role="radio"
       tabindex="-1"
       aria-checked={filter.value === value}
+      data-kind={filter.tint}
       title="{filter.label} ({primaryModifierLabel} {index + 1})"
       onclick={() => {
         onchange(filter.value);
       }}
     >
-      {#if filter.value === value}<Check aria-hidden="true" />{/if}
+      <filter.icon aria-hidden="true" />
       {filter.label}
     </button>
   {/each}
@@ -35,38 +34,44 @@
 <style>
   .filters {
     display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-1-5);
+    flex: none;
+    gap: var(--space-1);
   }
 
+  /* Each filter wears the colors of the clips it shows. */
   button {
     --icon-size: var(--size-icon-sm);
+
     display: inline-flex;
+    flex: 1 1 auto;
     align-items: center;
+    justify-content: center;
     gap: var(--space-1);
     height: var(--size-control-sm);
-    padding: 0 var(--space-3);
-    border: var(--border-width) solid var(--color-border-strong);
+    padding: 0 var(--space-1-5);
+    border: none;
     border-radius: var(--radius-full);
-    background: transparent;
-    color: var(--color-text-muted);
-    font-size: var(--text-md);
-    font-weight: var(--weight-medium);
+    background: var(--kind-tile, var(--color-accent-soft));
+    color: var(--kind-ink, var(--color-accent));
+    font-size: var(--text-sm);
+    font-weight: var(--weight-bold);
+    white-space: nowrap;
     transition:
       background-color var(--duration-fast) var(--ease-standard),
-      border-color var(--duration-fast) var(--ease-standard),
-      color var(--duration-fast) var(--ease-standard);
+      color var(--duration-fast) var(--ease-standard),
+      transform var(--duration-normal) var(--ease-spring);
   }
 
   button:hover {
-    background: var(--color-hover);
-    color: var(--color-text);
+    transform: translateY(calc(-1 * var(--border-width)));
+  }
+
+  button:active {
+    transform: scale(0.95);
   }
 
   button[aria-checked='true'] {
-    padding-left: var(--space-2);
-    border-color: var(--color-accent);
-    background: var(--color-accent-soft);
-    color: var(--color-accent);
+    background: var(--color-primary);
+    color: var(--color-on-primary);
   }
 </style>

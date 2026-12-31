@@ -1,5 +1,5 @@
 <!--
-  The magpie, drawn in its current pose. Frames swap like a flip-book while
+  The magpie, drawn in its current pose, as tall as `--bird-size`. Frames swap like a flip-book while
   the layers around them add motion: a slow breath, a hop when the pointer
   arrives, a flutter while the wings are open, a dip on every peck.
 -->
@@ -7,11 +7,11 @@
   import Sparkles from '@lucide/svelte/icons/sparkles';
   import type { Pose } from '@magpie/sprite';
 
-  import blink from '$brand/magpie/blink.png';
-  import idle from '$brand/magpie/idle.png';
-  import peck from '$brand/magpie/peck.png';
-  import tilt from '$brand/magpie/tilt.png';
-  import wings from '$brand/magpie/wings.png';
+  import blink from '$brand/magpie/blink.webp';
+  import idle from '$brand/magpie/idle.webp';
+  import peck from '$brand/magpie/peck.webp';
+  import tilt from '$brand/magpie/tilt.webp';
+  import wings from '$brand/magpie/wings.webp';
 
   let { pose, collected }: { pose: Pose; collected: number } = $props();
 
@@ -38,9 +38,9 @@
 <style>
   .sprite {
     position: relative;
-    width: var(--size-widget-bird);
-    height: var(--size-widget-bird);
-    filter: var(--widget-halo) var(--widget-shadow);
+    width: var(--bird-size);
+    height: var(--bird-size);
+    filter: var(--bird-halo) var(--bird-shadow);
   }
 
   .hop,
@@ -57,19 +57,19 @@
   }
 
   .breath {
-    animation: breathe var(--widget-breathe-duration) ease-in-out infinite;
+    animation: breathe var(--bird-breathe-duration) ease-in-out infinite;
   }
 
   .sprite:hover .hop {
-    animation: hop var(--widget-hop-duration) var(--ease-standard);
+    animation: hop var(--bird-hop-duration) var(--ease-standard);
   }
 
   [data-pose='wings'] .action {
-    animation: flutter var(--widget-flutter-duration) ease-in-out infinite alternate;
+    animation: flutter var(--bird-flutter-duration) ease-in-out infinite alternate;
   }
 
   [data-pose='peck'] .action {
-    animation: peck var(--widget-peck-duration) ease-in-out infinite alternate;
+    animation: peck var(--bird-peck-duration) ease-in-out infinite alternate;
   }
 
   .frame {
@@ -86,38 +86,38 @@
   }
 
   .sparkle {
-    --icon-size: var(--size-widget-sparkle);
+    --icon-size: var(--size-sparkle);
 
     /* Bursts just ahead of the beak in the pecking pose. */
     position: absolute;
     right: 0;
     bottom: 8%;
-    color: var(--sheen-teal);
+    color: var(--color-gold);
     opacity: 0;
-    animation: sparkle var(--widget-sparkle-duration) var(--ease-standard);
+    animation: sparkle var(--bird-sparkle-duration) var(--ease-standard);
   }
 
   @keyframes breathe {
     50% {
-      transform: scale(var(--widget-breathe-scale));
+      transform: scale(var(--bird-breathe-scale));
     }
   }
 
   @keyframes hop {
     40% {
-      transform: translateY(calc(-1 * var(--widget-hop-height)));
+      transform: translateY(calc(-1 * var(--bird-hop-height)));
     }
   }
 
   @keyframes flutter {
     to {
-      transform: translateY(calc(-1 * var(--widget-flutter-lift)));
+      transform: translateY(calc(-1 * var(--bird-flutter-lift)));
     }
   }
 
   @keyframes peck {
     to {
-      transform: translateY(var(--widget-peck-dip)) rotate(var(--widget-peck-tilt));
+      transform: translateY(var(--bird-peck-dip)) rotate(var(--bird-peck-tilt));
     }
   }
 
@@ -133,7 +133,7 @@
 
     to {
       opacity: 0;
-      transform: translateY(calc(-1 * var(--widget-sparkle-rise))) scale(1.1);
+      transform: translateY(calc(-1 * var(--bird-sparkle-rise))) scale(1.1);
     }
   }
 

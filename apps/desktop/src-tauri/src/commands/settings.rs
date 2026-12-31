@@ -66,8 +66,8 @@ pub(crate) async fn get_settings(app: AppHandle) -> CommandResult<SettingsView> 
 
 /// Saves new settings. A new shortcut is registered first, so settings that
 /// would leave Magpie without a working shortcut are never saved. Local AI
-/// is left as it is: it is turned on and off by its own command, and the
-/// window's copy may be older. So is the graphics card it uses.
+/// is left as it is: it has its own commands, and the window's copy may be
+/// older.
 #[tauri::command]
 pub(crate) async fn update_settings(
     app: AppHandle,
@@ -77,7 +77,6 @@ pub(crate) async fn update_settings(
         let _saving = SAVING.lock().unwrap_or_else(PoisonError::into_inner);
         let current = app.state::<HistoryState>().lock().settings().clone();
         settings.local_ai = current.local_ai;
-        settings.local_ai_gpu = current.local_ai_gpu;
         apply(&app, &settings)?;
     }
     view(&app)

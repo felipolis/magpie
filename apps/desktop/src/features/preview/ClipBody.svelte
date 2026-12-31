@@ -65,6 +65,7 @@
       <div class="actions" role="toolbar" aria-label="Actions">
         {#if editable}
           <Button
+            size="small"
             title="Edit before pasting ({primaryModifierLabel} E)"
             onclick={() => {
               oncompose(text);
@@ -76,6 +77,7 @@
         {/if}
         {#each actions as action (action.id)}
           <Button
+            size="small"
             onclick={() => {
               run(action);
             }}
@@ -149,7 +151,12 @@
 
   .description {
     margin: 0;
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--radius-md);
+    background: var(--color-surface-sunken);
     color: var(--color-text-muted);
     font-size: var(--text-sm);
+    font-weight: var(--weight-medium);
+    user-select: text;
   }
 </style>

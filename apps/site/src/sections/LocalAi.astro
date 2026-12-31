@@ -7,9 +7,11 @@ import {
 } from '@fortawesome/free-solid-svg-icons';
 import { Image } from 'astro:assets';
 
+import brightIdea from '$brand/scenes/bright-idea.webp';
 import searchMeaning from '$media/search-meaning.png';
 
 import Icon from '../components/Icon.astro';
+import Scene from '../components/Scene.astro';
 
 const ABILITIES = [
   {
@@ -28,23 +30,22 @@ const ABILITIES = [
     text: 'Fix the writing, make it shorter or more formal, summarize it or translate it.',
   },
 ];
+/** Matches --size-scene. */
+const SCENE_WIDTH = 208;
 const SHOT_WIDTHS = [720, 1080, 1440, 2084];
 const SHOT_SIZES = '(width < 64rem) 92vw, 640px';
 ---
 
 <section class="local-ai" id="ai">
-  <div class="container inner">
+  <div class="container panel inner">
     <div class="copy">
-      <p class="eyebrow" data-reveal>
-        Optional
-      </p>
-      <h2 data-reveal style="--reveal-order: 1">
-        Artificial intelligence that never leaves your computer.
+      <h2 class="section-title" data-reveal style="--reveal-order: 1">
+        AI that never leaves your computer
       </h2>
-      <p class="lead" data-reveal style="--reveal-order: 2">
-        One switch in the settings. Magpie downloads its open models once, about 3 to 5 GB, and runs
-        them on your graphics card, or on the processor when there is none. Delete them any time to
-        get the space back.
+      <p class="section-lead" data-reveal style="--reveal-order: 2">
+        It is optional: one button in the settings. Magpie downloads its open models once, about 3
+        to 5 GB, and runs them on your graphics card, or on the processor when there is none. Delete
+        them any time to get the space back.
       </p>
       <ul class="abilities">
         {ABILITIES.map((ability, order) => (
@@ -64,63 +65,66 @@ const SHOT_SIZES = '(width < 64rem) 92vw, 640px';
         macOS with Apple silicon and Linux.
       </p>
     </div>
-    <Image
-      class="shot"
-      data-reveal
-      src={searchMeaning}
-      widths={SHOT_WIDTHS}
-      sizes={SHOT_SIZES}
-      alt="A search written in Portuguese finding an English message by what it means."
-    />
+    <div class="showcase">
+      <div class="scene">
+        <Scene image={brightIdea} width={SCENE_WIDTH} />
+      </div>
+      <Image
+        class="shot"
+        data-reveal
+        src={searchMeaning}
+        widths={SHOT_WIDTHS}
+        sizes={SHOT_SIZES}
+        alt="A search written in Portuguese finding an English message by what it means."
+      />
+    </div>
   </div>
 </section>
 
 <style>
   .local-ai {
     padding-block: var(--space-section);
-    background: var(--color-night);
-    color: var(--color-on-night);
   }
 
   .inner {
     display: grid;
     grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
     align-items: center;
-    gap: var(--space-12);
+    gap: var(--space-panel);
+    background: var(--color-lilac);
+    color: var(--color-on-lilac);
   }
 
   .copy {
     display: grid;
-    gap: var(--space-5);
+    gap: var(--space-6);
   }
 
-  h2 {
-    font-size: var(--text-3xl);
-  }
-
-  .lead {
-    max-width: var(--text-width);
-    color: var(--color-on-night-muted);
+  h2,
+  .abilities strong {
+    color: var(--color-plumage);
   }
 
   .abilities {
     display: grid;
-    gap: var(--space-4);
-    margin: 0;
-    padding: 0;
-    list-style: none;
+    gap: var(--space-3);
   }
 
   .abilities li {
     display: flex;
     gap: var(--space-4);
-    align-items: flex-start;
-    color: var(--color-on-night-muted);
+    align-items: center;
+    padding: var(--space-4);
+    border-radius: var(--radius-xl);
+    background: var(--color-surface);
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
+    line-height: var(--leading-snug);
   }
 
   .abilities strong {
     display: block;
-    color: var(--color-on-night);
+    font-size: var(--text-md);
   }
 
   .badge {
@@ -131,9 +135,19 @@ const SHOT_SIZES = '(width < 64rem) 92vw, 640px';
     place-items: center;
     width: var(--size-control);
     height: var(--size-control);
-    border-radius: var(--radius-md);
-    background: var(--gradient-sheen);
-    color: var(--color-paper);
+    border-radius: var(--radius-lg);
+    background: var(--color-mint);
+    color: var(--color-on-mint);
+  }
+
+  .abilities li:nth-child(2) .badge {
+    background: var(--color-peach);
+    color: var(--color-on-peach);
+  }
+
+  .abilities li:nth-child(3) .badge {
+    background: var(--color-butter);
+    color: var(--color-on-butter);
   }
 
   .private {
@@ -142,8 +156,22 @@ const SHOT_SIZES = '(width < 64rem) 92vw, 640px';
     display: flex;
     gap: var(--space-2);
     align-items: baseline;
-    color: var(--color-on-night-muted);
     font-size: var(--text-sm);
+    font-weight: var(--weight-semibold);
+  }
+
+  .showcase {
+    display: grid;
+  }
+
+  /* The magpie stands on the edge of the app's window. */
+  .scene {
+    position: relative;
+    z-index: 1;
+    justify-self: end;
+    width: var(--size-scene);
+    height: var(--size-scene);
+    margin: 0 var(--space-8) calc(-1 * var(--space-2)) 0;
   }
 
   .shot {
