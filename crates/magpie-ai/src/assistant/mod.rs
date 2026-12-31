@@ -72,13 +72,26 @@ visible text. Reply with the description only.";
 /// For text in a script the image text reader does not know.
 const TRANSCRIBE_PROMPT: &str = "Transcribe all the text in this image exactly as written, \
 line by line, in its original language and script. Reply with the text only.";
-/// Short words often exist in several languages; the example keeps the
-/// model from taking a Portuguese one for English.
-const TRANSLATE_SYSTEM: &str = "You translate search queries, written in any language, to \
-English. Words that look English may be from another language: Portuguese \"trem\" is \
-\"train\". Reply with the English query only, as short as the original: no quotes, notes \
-or alternatives. If the query is already in English, or is a name, code or number, reply \
-with it unchanged.";
+const TRANSLATE_SYSTEM: &str = "Translate the search query to English. Assume it is in another \
+language unless it is plainly an English phrase, a name, a code or a number; keep those \
+unchanged. Reply with the English query only.";
+/// Searches translated before the user's, as if in the same conversation:
+/// short words often exist in several languages ("main" is French for
+/// "hand"), and examples keep the model from taking them for English better
+/// than being told to. With them Gemma 4 E4B translated 191 of 194 test
+/// searches in six languages, against 182; E2B did as well with as without.
+const TRANSLATION_EXAMPLES: [(&str, &str); 10] = [
+    ("cadeira", "chair"),
+    ("main", "hand"),
+    ("Kind am Fenster", "child at the window"),
+    ("窓", "window"),
+    ("сапоги", "boots"),
+    ("Maria Souza", "Maria Souza"),
+    ("docker compose", "docker compose"),
+    ("mesa de madera", "wooden table"),
+    ("Regal", "shelf"),
+    ("lune", "moon"),
+];
 
 /// The key that guards the server, kept out of logs.
 struct Key(String);
@@ -280,11 +293,14 @@ impl Assistant {
     /// # Errors
     /// Fails when the server fails or is too busy to answer in time.
     pub fn translate_search(&self, query: &str) -> Result<String> {
+        let mut messages = vec![json!({ "role": "system", "content": TRANSLATE_SYSTEM })];
+        for (search, english) in TRANSLATION_EXAMPLES {
+            messages.push(json!({ "role": "user", "content": search }));
+            messages.push(json!({ "role": "assistant", "content": english }));
+        }
+        messages.push(json!({ "role": "user", "content": query }));
         let answer = self.chat(
-            &json!([
-                { "role": "system", "content": TRANSLATE_SYSTEM },
-                { "role": "user", "content": query },
-            ]),
+            &Value::Array(messages),
             SEARCH_TOKENS as usize,
             // The most likely translation, the same every time.
             0.0,

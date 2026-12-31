@@ -1,4 +1,4 @@
-//! Finding text in an image with PP-OCRv5's detector: preparing its input
+//! Finding text in an image with PP-OCRv6's detector: preparing its input
 //! and turning its probability map into boxes, as `PaddleOCR`'s DB
 //! post-processing does, with upright boxes (clipboard images are almost
 //! always screenshots, where text runs straight).
@@ -23,12 +23,13 @@ const MAX_SIDE: u32 = 2560;
 /// `ImageNet` statistics, applied to channels in BGR order as `PaddleOCR` does.
 const MEAN: [f32; 3] = [0.485, 0.456, 0.406];
 const STD: [f32; 3] = [0.229, 0.224, 0.225];
-/// A pixel is text when its probability is above this.
-const PIXEL_THRESHOLD: f32 = 0.3;
+/// A pixel is text when its probability is above this. This and the next two
+/// are the values the model was published with.
+const PIXEL_THRESHOLD: f32 = 0.2;
 /// A box is kept when the mean probability inside it is at least this.
-const BOX_THRESHOLD: f32 = 0.6;
+const BOX_THRESHOLD: f32 = 0.45;
 /// How far a box grows around its core, relative to its area/perimeter.
-const UNCLIP_RATIO: f32 = 1.5;
+const UNCLIP_RATIO: f32 = 1.4;
 /// Boxes with a shorter side than this are noise, before and after growing.
 const MIN_CORE_SIDE: u32 = 3;
 const MIN_BOX_SIDE: f32 = 5.0;
@@ -274,14 +275,14 @@ mod tests {
 
         assert_eq!(found.len(), 1);
         let text_box = found[0];
-        // The 40 × 8 core grows by 40·8·1.5 / 96 = 5 pixels on each side.
+        // The 40 × 8 core grows by 40·8·1.4 / 96 = 4⅔ pixels on each side.
         assert_eq!(
             text_box,
             TextBox {
                 left: 10,
                 top: 30,
-                right: 110,
-                bottom: 66
+                right: 109,
+                bottom: 65
             }
         );
     }

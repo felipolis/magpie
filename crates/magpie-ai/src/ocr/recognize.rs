@@ -1,4 +1,4 @@
-//! Reading one line of text with PP-OCRv5's Latin recognizer: preparing the
+//! Reading one line of text with PP-OCRv6's recognizer: preparing the
 //! cropped line and decoding its output with greedy CTC, as `PaddleOCR` does.
 
 #![expect(
@@ -20,7 +20,7 @@ const MIN_LINE_WIDTH: u32 = 320;
 /// Wider lines are squeezed to this width.
 const MAX_LINE_WIDTH: u32 = 3200;
 /// Lines whose characters are, on average, less likely than this are not
-/// read: noise, or a script the Latin recognizer does not know.
+/// read: noise, or a script the recognizer does not know.
 pub(crate) const MIN_LINE_CONFIDENCE: f32 = 0.5;
 
 /// The recognizer's input for one line: a BGR CHW tensor of `width` pixels.

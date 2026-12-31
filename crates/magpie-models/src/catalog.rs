@@ -3,9 +3,9 @@
 //! - ONNX Runtime 1.31.1 comes from Microsoft's official `onnxruntime`
 //!   package on `PyPI` (a wheel is a zip; only the library is kept). There is
 //!   no build for Intel Macs, so the features are unavailable there.
-//! - PP-OCRv5 (mobile detector and Latin recognizer) comes from
-//!   `PaddlePaddle`'s official ONNX exports, Apache 2.0. The Latin model reads
-//!   English, Portuguese, Spanish and about thirty other languages.
+//! - PP-OCRv6 (small detector and recognizer) comes from `PaddlePaddle`'s
+//!   official ONNX exports, Apache 2.0. It reads the Latin alphabet, Chinese
+//!   and Japanese.
 //! - `EmbeddingGemma` 2 comes from onnx-community's ONNX export, Apache 2.0:
 //!   text in over a hundred languages and images, in one vector space.
 //! - The assistant runs Gemma 4 (E4B, or E2B to save memory) from
@@ -82,30 +82,30 @@ const fn runtime() -> Option<Asset> {
     }
 }
 
-/// PP-OCRv5 mobile text detector.
+/// PP-OCRv6 small text detector.
 pub const TEXT_DETECTOR: Asset = Asset {
-    path: "pp-ocrv5/mobile-det.onnx",
-    url: "https://huggingface.co/PaddlePaddle/PP-OCRv5_mobile_det_onnx/resolve/e6f4fa85f00e168c862bc462aebca69eef9b3d3d/inference.onnx",
-    sha256: "a431985659dc921974177a95adcfbb90fd9e51989a5e04d70d0b75f597b6e61d",
-    size: 4_826_518,
+    path: "pp-ocrv6/small-det.onnx",
+    url: "https://huggingface.co/PaddlePaddle/PP-OCRv6_small_det_onnx/resolve/28fe5895c24fd108c19eb3e8479f4ab385fbfc62/inference.onnx",
+    sha256: "d73e0058b7a8086bbd57f3d10b8bcd4ff95363f67e06e2762b5e814fe9c9410e",
+    size: 9_880_512,
     packing: Packing::Plain,
 };
 
-/// PP-OCRv5 mobile recognizer for Latin scripts.
+/// PP-OCRv6 small recognizer.
 pub const TEXT_RECOGNIZER: Asset = Asset {
-    path: "pp-ocrv5/latin-rec.onnx",
-    url: "https://huggingface.co/PaddlePaddle/latin_PP-OCRv5_mobile_rec_onnx/resolve/89d3a50e2c27e2e7cceeab0e944c25c807d5db4f/inference.onnx",
-    sha256: "7888113072263cb471b93f66dd5e2ad70548dc526fa1ace760d0d973dd121498",
-    size: 8_042_023,
+    path: "pp-ocrv6/small-rec.onnx",
+    url: "https://huggingface.co/PaddlePaddle/PP-OCRv6_small_rec_onnx/resolve/b8f84f0b80c529de40b4fbb3544b84fa7233a513/inference.onnx",
+    sha256: "5435fd747c9e0efe15a96d0b378d5bd157e9492ed8fd80edf08f30d02fa24634",
+    size: 21_159_378,
     packing: Packing::Plain,
 };
 
 /// The recognizer's characters, one per line.
 pub const TEXT_DICTIONARY: Asset = Asset {
-    path: "pp-ocrv5/latin-dict.txt",
-    url: "https://raw.githubusercontent.com/PaddlePaddle/PaddleOCR/dab3fe35379033fdcb2d0e9572fac0b36c9a9ebf/ppocr/utils/dict/ppocrv5_latin_dict.txt",
-    sha256: "ccbcc45730b3fbbd9050c5bc74db6a99067141ef1035e3d14889a84a6b9b1aff",
-    size: 2_616,
+    path: "pp-ocrv6/dict.txt",
+    url: "https://raw.githubusercontent.com/PaddlePaddle/PaddleOCR/b03f46425e8ff4442b268ce449e3eef758146cd4/ppocr/utils/dict/ppocrv6_dict.txt",
+    sha256: "b5f2bfe2bdd9448429e3e82b51c789775d9b42f2403d082b00662eb77e401c5d",
+    size: 74_947,
     packing: Packing::Plain,
 };
 
@@ -179,12 +179,13 @@ const MEANING: [Asset; 5] = [
 /// macOS build uses the Apple graphics through Metal.
 pub const LLAMA_SERVER: Option<Asset> = llama_server();
 
-/// Files of earlier versions, deleted when found: the processor-only
-/// llama.cpp that the Vulkan build replaced.
+/// Files of earlier versions, deleted when found: the text reader before
+/// PP-OCRv6 and, where the Vulkan build replaced it, the processor-only
+/// llama.cpp.
 pub const RETIRED: &[&str] = if cfg!(any(target_os = "windows", target_os = "linux")) {
-    &["llama.cpp/b12774"]
+    &["pp-ocrv5", "llama.cpp/b12774"]
 } else {
-    &[]
+    &["pp-ocrv5"]
 };
 
 /// A file of llama.cpp's release b12774.

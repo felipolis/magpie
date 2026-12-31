@@ -1,6 +1,6 @@
-//! Reading the text in an image with PP-OCRv5: the detector finds lines,
-//! the Latin recognizer reads each one, and the lines are put back in
-//! reading order. Lines it cannot read are counted: they are most likely in
+//! Reading the text in an image with PP-OCRv6: the detector finds lines,
+//! the recognizer reads each one, and the lines are put back in reading
+//! order. Lines it cannot read are counted: they are most likely in
 //! another script, for a model that reads any to transcribe, strip by strip.
 
 mod detect;
@@ -34,8 +34,8 @@ const MIN_WORDS_ASPECT: u32 = 3;
 pub struct ImageText {
     /// The lines read, in reading order; empty when there are none.
     pub text: String,
-    /// Lines of words found but not read: most likely in a script other
-    /// than the Latin one.
+    /// Lines of words found but not read: most likely in a script
+    /// the recognizer does not know.
     pub unread_lines: usize,
 }
 

@@ -1,5 +1,5 @@
 //! Magpie's local models, run on the CPU with ONNX Runtime: reading the
-//! text in images (PP-OCRv5) and embedding texts and images for search by
+//! text in images (PP-OCRv6) and embedding texts and images for search by
 //! meaning (`EmbeddingGemma` 2) — and the assistant, Gemma 4 served by
 //! llama.cpp, which rewrites texts and describes images. Runtimes and models
 //! are downloaded by `magpie-models`; nothing here touches the network
